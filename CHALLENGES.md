@@ -2,6 +2,25 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 30. A handover to someone who already left (contacts)
+
+`pytest -q` has one failing test: `test_api_each_primary_contact_handover_leaves_only_the_new_primary`. It passed on `main` before today's
+change. The site is handed to three new PRIMARY contacts in a row: the first handover goes through, and the second fails with
+`404 contact contact_... not found`. The new test next to it, `test_api_a_primary_handover_leaves_the_sites_other_contacts_as_they_were`,
+hands its site over once and passes. That new test has a site of its own: Methley Maltings (`1300555156067`, now on QA) has joined the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Everywhere, Site contacts), AGENTS.md (Code, Tests), the docstring of
+`_site_primary_contact`, and the `Handing ... over from ... to ...` and `DELETE /contacts/...` log lines (which contact did each handover
+think it was replacing, and when was that contact last read from the API?) before you change anything. Then ask yourself: why does one
+handover work and the second fail? And what would the same helper do on a site two tests share, such as Leeds Depot?
+Done when: the suite is green, `make check` is clean, the failing test still makes three handovers and expects the same contacts, each
+handover removes the PRIMARY the site has at that moment, however the site changed since the last handover (in a scratch run, between two
+handovers, hand the site over by hand with `create_contact` and `delete_contact`, or swap the roles of the PRIMARY and the BILLING contact with
+`update_contact`), a handover on a site with no PRIMARY to replace, or two, fails at once and names the site and the contacts it found (not a 404 or an `IndexError`), nothing under
+`helpers/` remembers what the API said between calls, every test in `test_api_contacts.py` still fits in one token (count the requests in the
+log: 25 is the limit), and you can say in one sentence why only the second handover failed and where the bug lives (test, helper, fixture or
+factory).
+
 ## 29. A renewal that waits for a refusal to change its mind (contracts)
 
 `pytest -q` has one failing test: `test_api_a_contract_renewed_twice_runs_on_without_a_gap_or_an_overlap[SELL]`. A six-month contract is

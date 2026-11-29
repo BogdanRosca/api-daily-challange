@@ -69,12 +69,19 @@ def delete_contact(api_client: ControlRoomClient, contact_id: str) -> None:
     )
 
 
+def _site_primary_contact(api_client: ControlRoomClient, mpan_core: str) -> dict[str, Any]:
+    """The site's one PRIMARY contact as the API has it now. Read on every call: anything may have changed the site since the last read."""
+    site_primaries = list_site_contacts(api_client, mpan_core, ContactRole.PRIMARY)
+    assert len(site_primaries) == 1, (
+        f"Expected exactly one PRIMARY on {mpan_core}, found {len(site_primaries)}: {[site_primary['id'] for site_primary in site_primaries]}"
+    )
+    return site_primaries[0]
+
+
 def hand_over_primary_contact(api_client: ControlRoomClient, mpan_core: str, new_primary_payload: dict[str, Any]) -> dict[str, Any]:
     """Makes a new contact the site's PRIMARY and removes the one it replaces. The new one goes in first: a site always keeps a PRIMARY."""
+    outgoing_primary = _site_primary_contact(api_client, mpan_core)
     new_primary = create_contact(api_client, mpan_core, new_primary_payload)
-    outgoing_primaries = [contact for contact in list_site_contacts(api_client, mpan_core, ContactRole.PRIMARY) if contact["id"] != new_primary["id"]]
-    assert len(outgoing_primaries) == 1, "Expected exactly one PRIMARY"
-    outgoing_primary = outgoing_primaries[0]
     logging.info(f"Handing {mpan_core} over from {outgoing_primary['id']} to {new_primary['id']}")
     delete_contact(api_client, outgoing_primary["id"])
     return new_primary

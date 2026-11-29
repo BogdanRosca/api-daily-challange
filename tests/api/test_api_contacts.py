@@ -27,3 +27,13 @@ class TestApiContacts:
             assert contact_roles == {new_primary["id"]: ContactRole.PRIMARY, billing_contact["id"]: ContactRole.BILLING}, (
                 f"Handing {unique_site.mpan} over to {new_primary['id']} did not leave it as the only PRIMARY"
             )
+
+    def test_api_a_primary_handover_leaves_the_sites_other_contacts_as_they_were(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        create_contact(api_client, unique_site.mpan, ContactFactory.build(role=ContactRole.PRIMARY))
+        other_contacts = [
+            create_contact(api_client, unique_site.mpan, ContactFactory.build(role=role)) for role in (ContactRole.BILLING, ContactRole.OPERATIONS)
+        ]
+        new_primary = hand_over_primary_contact(api_client, unique_site.mpan, ContactFactory.build(role=ContactRole.PRIMARY))
+        contacts_by_id = {site_contact["id"]: site_contact for site_contact in list_site_contacts(api_client, unique_site.mpan)}
+        expected_contacts = {site_contact["id"]: site_contact for site_contact in [new_primary, *other_contacts]}
+        assert contacts_by_id == expected_contacts, f"Handing {unique_site.mpan} over to {new_primary['id']} changed its other contacts"
