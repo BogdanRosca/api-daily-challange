@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import calendar
-import functools
 import logging
 import uuid
 from datetime import date, datetime, timedelta
@@ -70,11 +69,12 @@ def delete_contact(api_client: ControlRoomClient, contact_id: str) -> None:
     )
 
 
-@functools.cache
 def _site_primary_contact(api_client: ControlRoomClient, mpan_core: str) -> dict[str, Any]:
-    """The site's one PRIMARY contact, read once per client: a token is good for 25 requests, and handover tests list the contacts after each one."""
+    """The site's one PRIMARY contact as the API has it now. Read on every call: anything may have changed the site since the last read."""
     site_primaries = list_site_contacts(api_client, mpan_core, ContactRole.PRIMARY)
-    assert len(site_primaries) == 1, f"Expected exactly one PRIMARY on {mpan_core}, found {len(site_primaries)}"
+    assert len(site_primaries) == 1, (
+        f"Expected exactly one PRIMARY on {mpan_core}, found {len(site_primaries)}: {[site_primary['id'] for site_primary in site_primaries]}"
+    )
     return site_primaries[0]
 
 
