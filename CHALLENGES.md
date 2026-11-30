@@ -2,6 +2,25 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 31. Seventy watt-hours a day that nobody forecast (forecasts)
+
+`pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
+45 Wh a half-hour period is uploaded, PROCESSED with all 96 rows, and each day comes back as `52.850` kWh where the test worked out
+`52.920`. The two forecast tests next to it pass, and they upload the same shape of file at 0.1 and 0.2 kWh a step. Nothing in the
+upload, the processing or the stored totals is wrong. The test has a site of its own: Rothwell Brickworks (`1300555167075`, now on QA)
+has joined the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Forecast uploads), the contract (`ForecastUploadRequest` in
+`resources/openapi/control_room_admin.json`) and `ForecastFactory` (`resources/factories/forecast.py`), then look at the file the test
+sends (put a breakpoint before `upload_forecast`: what kWh does period 1 carry, and period 3?) before you change anything. Then ask yourself:
+why are the 0.1 and 0.2 kWh files right? And why is this day 70 Wh light when another step would come out heavy?
+Done when: the suite is green, `make check` is clean, the failing test still uploads the same two days at 45 Wh a step and expects the same
+hand-worked `52.920`, every period in a built file carries exactly step x period kWh for any step the API can take (try 0.001, 0.005,
+0.045, 0.125, 0.1, 0.333 and 2.5 in a scratch run, and add up the file's lines yourself), no kWh goes through a float on its way into the
+file, a step finer than a watt-hour (`0.0005`) fails at build time and names the step (not rounded, not left for the upload to come back
+FAILED), the other two forecast tests still expect the totals they do today, every `ForecastFactory.build` call still gives a fresh payload,
+and you can say in one sentence why the forecast came out light and where the bug lives (test, helper, fixture or factory).
+
 ## 30. A handover to someone who already left (contacts)
 
 `pytest -q` has one failing test: `test_api_each_primary_contact_handover_leaves_only_the_new_primary`. It passed on `main` before today's
