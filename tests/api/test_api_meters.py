@@ -3,8 +3,9 @@ from http import HTTPStatus
 
 import pytest
 
-from helpers.api_test_helpers import get_meter_usage_kwh, list_site_meters, register_meter, submit_meter_reading
+from helpers.api_test_helpers import get_meter_usage_kwh, list_site_meters, register_meter, submit_meter_reading, submit_site_reading
 from resources.dependencies.control_room_fake import ApiError, ControlRoomClient
+from resources.enums.meter_enums import MeterType
 from resources.factories.meter import MeterFactory
 from resources.utils.test_data_manager import SiteData
 
@@ -44,3 +45,15 @@ class TestApiMeters:
         for read_at, register_kwh in weekly_registers.items():
             submit_meter_reading(api_client, meter["id"], read_at, register_kwh)
         assert get_meter_usage_kwh(api_client, meter["id"]) == Decimal("118.500"), f"{meter['id']} did not record 118.500 kWh in November"
+
+    def test_api_readings_after_a_meter_exchange_count_on_the_new_meter(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        old_meter = register_meter(api_client, unique_site.mpan, MeterFactory.build(MeterType.AMR))
+        submit_site_reading(api_client, unique_site.mpan, "2026-11-01", "48210.500")
+        submit_site_reading(api_client, unique_site.mpan, "2026-11-12", "48562.750")
+        new_meter = register_meter(api_client, unique_site.mpan, MeterFactory.build(MeterType.SMART))
+        # the exchange is on the 12th: the old meter's last reading and the new meter's first, which starts from zero
+        submit_site_reading(api_client, unique_site.mpan, "2026-11-12", "0.000")
+        submit_site_reading(api_client, unique_site.mpan, "2026-11-19", "211.375")
+        submit_site_reading(api_client, unique_site.mpan, "2026-11-26", "398.000")
+        assert get_meter_usage_kwh(api_client, old_meter["id"]) == Decimal("352.250"), f"{old_meter['id']} did not record 352.250 kWh to the exchange"
+        assert get_meter_usage_kwh(api_client, new_meter["id"]) == Decimal("398.000"), f"{new_meter['id']} did not record 398.000 kWh after it"

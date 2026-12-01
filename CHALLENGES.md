@@ -2,6 +2,25 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 32. A new meter that already had a reading (meters)
+
+`pytest -q` has one failing test: `test_api_readings_after_a_meter_exchange_count_on_the_new_meter`. A site's AMR meter is exchanged
+for a new SMART meter on 12 November, and the new meter's first reading (`0.000` on the 12th) is refused with
+`422 read_at must be after the latest reading (2026-11-12)`. The new meter has never been read. The three meter tests next to it pass.
+The test has a site of its own: Garforth Tannery (`1300555178083`, now on QA) has joined the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Meters), the contract (`GET /sites/{mpan_core}/meters` in
+`resources/openapi/control_room_admin.json`), the docstrings of `get_current_meter` and `submit_site_reading`, and the
+`Current meter at ...` lines of the failing test (which meter did each reading go to, and when was each meter registered?) before you
+change anything. Then ask yourself: could this test ever pass as it is? And what would it take?
+Done when: the suite is green, `make check` is clean, the test still exchanges the meter on the 12th with the same readings and expects
+the same 352.250 and 398.000 kWh, `get_current_meter` returns the meter registered last however close together the registrations were
+and however many meters the site has (in a scratch run, register 5, 6 and 11 meters back to back: they nearly all share one second, and
+some are past the first page), nothing in `helpers/` compares or sorts on `registered_at` or works out an order from a meter id, a site with no
+meters fails at once and names the site (not a `ValueError` from inside the helper), there is no sleep and no retry, every test in
+`test_api_meters.py` still fits in one token (count the requests in the log: 25 is the limit), and you can say in one sentence why the new
+meter's first reading was refused and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by

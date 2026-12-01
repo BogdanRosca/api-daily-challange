@@ -170,6 +170,20 @@ def submit_meter_reading(api_client: ControlRoomClient, meter_id: str, read_at: 
     return submit_reading_response.data
 
 
+def get_current_meter(api_client: ControlRoomClient, mpan_core: str) -> dict[str, Any]:
+    """The meter a site reads today: after an exchange, the one registered most recently."""
+    site_meters = list_site_meters(api_client, mpan_core)
+    current_meter = max(site_meters, key=lambda site_meter: site_meter["registered_at"])
+    logging.info(f"Current meter at {mpan_core} is {current_meter['id']}, registered at {current_meter['registered_at']}")
+    return current_meter
+
+
+def submit_site_reading(api_client: ControlRoomClient, mpan_core: str, read_at: str, register_kwh: str) -> dict[str, Any]:
+    """Submits a register reading the way it comes in from the field: by site, to whichever meter the site reads today."""
+    current_meter = get_current_meter(api_client, mpan_core)
+    return submit_meter_reading(api_client, current_meter["id"], read_at, register_kwh)
+
+
 def list_meter_readings(api_client: ControlRoomClient, meter_id: str) -> list[dict[str, Any]]:
     """Every reading of a meter, oldest first."""
     logging.info(f"Checking the readings of {meter_id}")
