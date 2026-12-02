@@ -2,6 +2,28 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 33. Fifty half-hours, fifty rows, and still refused (hedges)
+
+`pytest -q` has one failing test: `test_api_a_days_trades_from_the_desk_export_are_hedged_period_by_period[autumn_clock_change]`. The
+trading desk exports a day's trades as one row per half-hour, keyed by the half-hour's start in UTC, and the new
+`HedgeFactory.build_from_trades` turns that into a hedge file. On 25 October (the autumn clock change: 50 periods) the upload is refused
+with `422 2026-10-25 has 50 settlement periods, numbered 1 to 50; got 50 rows`. The `[ordinary_day]` case passes with the same kind of
+export, and so do the two older hedge tests, clock-change days included. No new site: a hedge isn't tied to one.
+Challenge 32 (meters, branch `claude/festive-ramanujan-ehs1md`) is still open. This branch starts from `main` without it, so today there is
+only one failing test. If you merge both, the only conflict is at the top of this file.
+
+Find out why and fix it at the root. Read the fake's docstring (Hedges), the docstring of `build_from_trades`, and the file it builds for
+the autumn day (put a breakpoint before `upload_hedge`: which settlement period does the 00:00Z trade get, and which does the 01:00Z trade
+get?) before you change anything. Then ask yourself: the factory reads each start on the UK clock, so why doesn't it see the clocks go back?
+And what would the spring day (`2026-03-29`, first period `2026-03-29T00:00:00Z`, 46 trades) send?
+Done when: the suite is green, `make check` is clean, the test still sends the same two exports and expects the same hand-worked
+`294.000` and `318.750`, each trade's volume lands on the settlement period its half-hour really is (in a scratch run, look at the period
+on each line for the spring day, the autumn day, an ordinary day in summer and one in winter, and the 2027 clock changes on 28 March and
+31 October), the export can arrive in any order (try it reversed and shuffled) and the file still numbers every period correctly, an
+export with two trades for the same half-hour, or one that falls on another UK day, fails at build time and names the trade (not a 422 from
+the upload), no period number comes from a trade's position in the export, nothing sleeps or retries, and you can say in one sentence why
+only the clock-change day was refused and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
