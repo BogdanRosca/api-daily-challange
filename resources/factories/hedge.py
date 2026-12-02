@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 
 class HedgeFactory:
@@ -15,6 +16,8 @@ class HedgeFactory:
     _periods_per_day = 48
     _header = "delivery_date,settlement_period,volume_mwh"
     _volume_step_mwh = Decimal("0.001")
+    _settlement_zone = ZoneInfo("Europe/London")
+    _settlement_period_length = timedelta(minutes=30)
 
     @classmethod
     def build(cls, delivery_date: str, volume_mwh: str = "0.500") -> str:
@@ -30,6 +33,24 @@ class HedgeFactory:
             f"{(base_period_kwh + (1 if period_index < leftover_kwh else 0)) * cls._volume_step_mwh}" for period_index in range(period_count)
         ]
         return cls._build_csv(delivery_date, period_volumes_mwh)
+
+    @classmethod
+    def build_from_trades(cls, half_hourly_trades: list[dict[str, str]]) -> str:
+        """Builds the hedge for one delivery day from the trading desk's export: one trade per half-hour, keyed by its start in UTC.
+
+        Settlement periods are numbered from 1 at midnight on the UK clock, so each trade's start is read in Europe/London first.
+        """
+        delivery_dates: set[str] = set()
+        hedge_lines = [cls._header]
+        for desk_trade in half_hourly_trades:
+            uk_period_start = datetime.fromisoformat(desk_trade["period_start"]).astimezone(cls._settlement_zone)
+            uk_midnight = uk_period_start.replace(hour=0, minute=0)
+            settlement_period = (uk_period_start - uk_midnight) // cls._settlement_period_length + 1
+            delivery_dates.add(uk_period_start.date().isoformat())
+            hedge_lines.append(f"{uk_period_start.date().isoformat()},{settlement_period},{desk_trade['volume_mwh']}")
+        if len(delivery_dates) != 1:
+            raise ValueError(f"A hedge covers one UK delivery day, but the trades fall on {sorted(delivery_dates)}")
+        return "\n".join(hedge_lines) + "\n"
 
     @classmethod
     def _build_csv(cls, delivery_date: str, period_volumes_mwh: list[str]) -> str:
