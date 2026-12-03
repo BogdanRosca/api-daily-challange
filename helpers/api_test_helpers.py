@@ -285,6 +285,18 @@ def wait_for_forecast_upload(api_client: ControlRoomClient, upload_id: str) -> d
     return upload_response.data
 
 
+def upload_forecast_files(api_client: ControlRoomClient, mpan_core: str, forecast_payloads: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Sends a site's forecast files in one go, in the order given, and returns their uploads once every one is PROCESSED.
+
+    A later file replaces the days it shares with an earlier one. Uploads are processed first in, first out, so once the last file
+    sent is PROCESSED the ones before it are too: the wait starts from the last upload, and the others then take one read each.
+    """
+    upload_ids = [upload_forecast(api_client, mpan_core, forecast_payload) for forecast_payload in forecast_payloads]
+    logging.info(f"Sent {len(upload_ids)} forecast files to {mpan_core}: {', '.join(upload_ids)}")
+    processed_uploads = [wait_for_forecast_upload(api_client, upload_id) for upload_id in reversed(upload_ids)]
+    return processed_uploads[::-1]
+
+
 def list_forecast_days(api_client: ControlRoomClient, mpan_core: str) -> list[dict[str, Any]]:
     """The forecast days stored for a site, oldest first."""
     logging.info(f"Checking the forecast of {mpan_core}")

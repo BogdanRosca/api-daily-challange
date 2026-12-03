@@ -1,6 +1,6 @@
 import pytest
 
-from helpers.api_test_helpers import list_forecast_days, revise_forecast, upload_forecast, wait_for_forecast_upload
+from helpers.api_test_helpers import list_forecast_days, revise_forecast, upload_forecast, upload_forecast_files, wait_for_forecast_upload
 from resources.dependencies.control_room_fake import ControlRoomClient
 from resources.factories.forecast import ForecastFactory
 from resources.utils.test_data_manager import SiteData
@@ -38,3 +38,15 @@ class TestApiForecasts:
         assert (processed_upload["row_count"], stored_days) == (96, [("2026-11-24", 48, "52.920"), ("2026-11-25", 48, "52.920")]), (
             f"{unique_site.mpan} did not store every watt-hour of its forecast"
         )
+
+    def test_api_a_revision_sent_with_the_forecast_it_revises_wins_the_days_it_revises(
+        self, api_client: ControlRoomClient, unique_site: SiteData
+    ) -> None:
+        three_day_forecast = ForecastFactory.build(["2026-12-07", "2026-12-08", "2026-12-09"])
+        morning_revision = ForecastFactory.build(["2026-12-09", "2026-12-10"], kwh_step="0.2")
+        upload_forecast_files(api_client, unique_site.mpan, [three_day_forecast, morning_revision])
+        forecast_days = list_forecast_days(api_client, unique_site.mpan)
+        stored_days = [(forecast_day["day"], forecast_day["period_count"], forecast_day["total_kwh"]) for forecast_day in forecast_days]
+        # 0.1 kWh a step adds up to 117.6 kWh a day and 0.2 kWh a step to 235.2: the revision, sent last, has the 9th and the 10th
+        expected_days = [("2026-12-07", 48, "117.600"), ("2026-12-08", 48, "117.600"), ("2026-12-09", 48, "235.200"), ("2026-12-10", 48, "235.200")]
+        assert stored_days == expected_days, f"{unique_site.mpan} does not show the morning revision for the days it revised"

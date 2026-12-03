@@ -2,6 +2,30 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 34. A revision that was overtaken by the file it revised (forecasts)
+
+`pytest -q` has one failing test: `test_api_a_revision_sent_with_the_forecast_it_revises_wins_the_days_it_revises`. The new
+`upload_forecast_files` helper sends a three-day forecast (7 to 9 December, 0.1 kWh a step) and a morning revision (9 and 10 December,
+0.2 kWh a step) in one go. Both uploads come back PROCESSED, the 10th is the revision's `235.200`, but the 9th comes back as the first
+file's `117.600`. The revision test next to it, `test_api_a_revised_forecast_replaces_only_the_days_it_contains`, sends one file at a time
+with `revise_forecast` and passes. To make room for the new test, Mirfield Ironworks (`1300555189091`, now on QA) has joined the pool.
+Challenges 32 (meters, branch `claude/festive-ramanujan-ehs1md`) and 33 (hedges, PR #39) are still open. This branch starts from `main`
+without them, so today there is only one failing test. If you merge them, the conflicts are at the top of this file and in the pool lists.
+
+Find out why and fix it at the root. Read the fake's docstring (Forecast uploads), the contract (`GET /forecast-uploads/{upload_id}` in
+`resources/openapi/control_room_admin.json`), the docstring of `upload_forecast_files`, and the `forecast-uploads` log lines of the failing
+test (which upload was sent first, which was PROCESSED first, and which one wrote the 9th last?) before you change anything. Then ask
+yourself: the helper's docstring says uploads are processed first in, first out. Where does the contract or the fake say so? And if the
+real QA queue did finish them in any order it liked, which day totals could this test see?
+Done when: the suite is green, `make check` is clean, the test still sends the same two files in one `upload_forecast_files` call and
+expects the same four totals, the last file given wins every day it shares with an earlier one whatever order the server finishes uploads
+in (nothing relies on uploads finishing in the order they were sent, or in the order they are read: count the log lines, no file goes out
+while an earlier file that shares a day with it is still QUEUED or PROCESSING), three files that all revise the same day (try 0.1, 0.2 and
+0.3 kWh a step in a scratch run) leave the third, a file that comes back FAILED stops the batch at once with its row errors and no file
+after it is sent (try a file with a period 49 in the middle), every wait is still bounded by `FORECAST_UPLOAD_TIMEOUT` with no sleep,
+every test in `test_api_forecasts.py` still fits in one token (25 requests), and you can say in one sentence why the 9th kept the first
+file's total and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
