@@ -247,6 +247,15 @@ def _send_invoice(api_client: ControlRoomClient, mpan_core: str, idempotency_key
     return invoice_response.data
 
 
+def bill_month_at_tendered_rate(
+    api_client: ControlRoomClient, mpan_core: str, billing_month: str, consumption_kwh: str, priced_tender: dict[str, Any]
+) -> dict[str, Any]:
+    """Bills one month of a site at the rate its priced tender quoted. The rate goes to billing as a Decimal, so no pence are lost to a float."""
+    tendered_rate = Decimal(priced_tender["unit_rate_pence_per_kwh"])
+    logging.info(f"Billing {billing_month} for {mpan_core} at the {tendered_rate:.2f}p quoted by {priced_tender['id']}")
+    return bill_month(api_client, mpan_core, billing_month, consumption_kwh, f"{tendered_rate}")
+
+
 def list_site_invoices(api_client: ControlRoomClient, mpan_core: str) -> list[dict[str, Any]]:
     """Every invoice of a site, oldest billing month first."""
     logging.info(f"Checking the invoices of {mpan_core}")
