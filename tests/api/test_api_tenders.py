@@ -2,7 +2,7 @@ from http import HTTPStatus
 
 import pytest
 
-from helpers.api_test_helpers import get_priced_tender, get_site, request_tender, wait_for_priced_tender
+from helpers.api_test_helpers import bill_month_at_tendered_rate, get_priced_tender, get_site, request_tender, wait_for_priced_tender
 from resources.dependencies.control_room_fake import ApiError, ControlRoomClient
 from resources.enums.site_enums import SiteStatus, SiteType
 from resources.enums.tender_enums import TenderStatus
@@ -57,3 +57,19 @@ class TestApiTenders:
         priced_tender = wait_for_priced_tender(api_client, pending_tender["id"])
         reread_rates = [api_client.get_tender(pending_tender["id"]).data["unit_rate_pence_per_kwh"] for _ in range(6)]
         assert reread_rates == [priced_tender["unit_rate_pence_per_kwh"]] * 6, f"{pending_tender['id']} changed its rate after it was priced"
+
+    @pytest.mark.parametrize(
+        ("site_type", "consumption_kwh", "expected_pence"),
+        [(SiteType.BUY, "1012.500", 24908), (SiteType.SELL, "1010.000", -9949)],
+        indirect=["site_type"],
+        ids=["BUY", "SELL"],
+    )
+    def test_api_a_month_billed_at_a_tendered_rate_is_charged_what_the_tender_quoted(
+        self, api_client: ControlRoomClient, unique_site: SiteData, consumption_kwh: str, expected_pence: int
+    ) -> None:
+        # Worked by hand: 1012.5 kWh x 24.6p = 24907.5p and 1010 kWh x 9.85p = 9948.5p, halves rounded away from zero, SELL a credit.
+        priced_tender = get_priced_tender(api_client, unique_site.mpan, 12)
+        month_invoice = bill_month_at_tendered_rate(api_client, unique_site.mpan, "2026-11", consumption_kwh, priced_tender)
+        assert month_invoice["amount_pence"] == expected_pence, (
+            f"{unique_site.mpan} was billed {month_invoice['amount_pence']}p for {consumption_kwh} kWh at {priced_tender['id']}, not {expected_pence}"
+        )

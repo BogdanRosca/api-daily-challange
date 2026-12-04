@@ -2,6 +2,30 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 35. A credit that was quoted a penny it never got (tenders)
+
+`pytest -q` has one failing test: `test_api_a_month_billed_at_a_tendered_rate_is_charged_what_the_tender_quoted[SELL]`. A site is
+priced with a 12-month tender, then November is billed at the tender's rate with the new `bill_month_at_tendered_rate` helper. The solar
+farm's 1010 kWh at 9.85p is 9948.5p, a credit of `-9949`p once the half is rounded away from zero, and the invoice comes back `-9948`p.
+The `[BUY]` case bills 1012.5 kWh at 24.6p, also exactly on a half, and passes. Nothing in pricing or billing is wrong. To make room for the
+new test, Ackworth Pottery (BUY, `1300555200099`) and Sunk Island Solar Farm (SELL, `1900987655285`) are now on QA and in the pool.
+Challenges 32 (meters, branch `claude/festive-ramanujan-ehs1md`), 33 (hedges, PR #39) and 34 (forecasts, PR #40) are still open. This
+branch starts from `main` without them, so today there is only one failing test. If you merge them, the conflicts are at the top of this
+file and in the pool lists.
+
+Find out why and fix it at the root. Read the fake's docstring (Tenders, Invoices), the contract (`Tender` and `InvoiceCreateRequest` in
+`resources/openapi/control_room_admin.json`: what type is each rate?), the docstring of `bill_month_at_tendered_rate`, and both `Billing
+2026-11 ...` log lines of the failing case (what rate did the helper say it billed at, and what rate did it send?) before you change anything.
+Then ask yourself: the helper turns the rate into a `Decimal` to keep it exact. Why does that make it less exact? And why does the same
+helper get BUY's half right?
+Done when: the suite is green, `make check` is clean, the test still prices a tender and bills the same kWh for both site types and expects
+the same hand-worked `24908` and `-9949`, every rate the tender quotes reaches billing as the decimal the tender gave (in a scratch run, bill
+a half-penny at 0.35p, 1.15p, 2.675p, 9.85p and 24.6p and compare each with your own Decimal arithmetic), no rate passes through
+`Decimal(float)`, a tender that is not PRICED yet (`unit_rate_pence_per_kwh` null) fails at once and names the tender (not a
+`TypeError`, not an invoice), the log line names the rate that was really sent, every test in `test_api_tenders.py` still fits in one token
+(25 requests), and you can say in one sentence why the credit came out a penny short and where the bug lives (test, helper, fixture or
+factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by

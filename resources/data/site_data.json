@@ -17,6 +17,7 @@
   {"mpan": "1300555145059", "site_type": "BUY"},
   {"mpan": "1300555156067", "site_type": "BUY"},
   {"mpan": "1300555167075", "site_type": "BUY"},
+  {"mpan": "1300555200099", "site_type": "BUY"},
   {"mpan": "1900987651234", "site_type": "BUY"},
   {"mpan": "1900987651235", "site_type": "BUY"},
   {"mpan": "1900987651236", "site_type": "BUY"},
@@ -33,5 +34,6 @@
   {"mpan": "1900987654857", "site_type": "SELL"},
   {"mpan": "1900987654964", "site_type": "SELL"},
   {"mpan": "1900987655071", "site_type": "SELL"},
-  {"mpan": "1900987655178", "site_type": "SELL"}
+  {"mpan": "1900987655178", "site_type": "SELL"},
+  {"mpan": "1900987655285", "site_type": "SELL"}
 ]
