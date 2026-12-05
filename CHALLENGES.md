@@ -2,6 +2,28 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 36. A refusal that was switched off two tests earlier (contracts)
+
+`pytest -q` has one failing test: `test_api_a_contract_sharing_one_day_with_an_existing_contract_is_rejected[SELL]`. It passed on `main`
+before today's change, and it still passes on its own (`pytest -k sharing_one_day`). In the full run its second contract, which shares
+30 November with the first, comes back 201 and the test fails with `DID NOT RAISE`. Nothing in the contract or the site is wrong. Today's
+change adds `test_api_a_fixed_year_topped_up_with_flex_winter_months_keeps_every_contract`, which needs overlaps allowed, and reworks
+the `overlaps_allowed` fixture so the policy is switched once for the class with a token of its own. The new test has a site of its own:
+Ottringham Wind Farm (`1900987655392`, now on QA) has joined the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Supply contracts: `GET/PATCH /settings`), AGENTS.md (Fixtures) and the
+`Changing the overlap policy from ... to ...` lines in the log of `pytest tests/api/test_api_contracts.py -o log_cli=true` (when was the
+policy switched to ALLOW, when was it put back, and which tests ran in between?) before you change anything. Then ask yourself: why does
+the failing test pass on its own? What would a test on another xdist worker, or in another class, see while the policy is ALLOW? And what
+would the teardown do to a QA environment whose policy was already ALLOW when the run started?
+Done when: the suite is green, `make check` is clean, the failing test still expects the same 409 and the same one contract, the new test
+still creates the same five contracts and expects them oldest first, every test that doesn't ask for overlaps runs with the policy it would
+have found on a fresh environment, whatever ran before it (run the contracts file with its tests in reverse order, and each test on its
+own), the policy is ALLOW only while a test that asked for it runs, the teardown puts back the policy it found, not `REJECT` (in a scratch
+run, set ALLOW by hand before a test that asks for overlaps and read the settings after it), no fixture or helper logs in or hands out a
+second token, every test in `test_api_contracts.py` still fits in one token (count the requests in the log: 25 is the limit), and you can
+say in one sentence why only the rejection test failed and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
