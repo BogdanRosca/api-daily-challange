@@ -23,6 +23,21 @@ class TestApiContracts:
         listed_ids = [listed_contract["id"] for listed_contract in api_client.list_contracts(unique_site.mpan).data["items"]]
         assert listed_ids == [first_contract["id"], second_contract["id"]], f"{unique_site.mpan} did not keep both contracts"
 
+    @pytest.mark.usefixtures("overlaps_allowed")
+    def test_api_a_fixed_year_topped_up_with_flex_winter_months_keeps_every_contract(
+        self, api_client: ControlRoomClient, unique_site: SiteData
+    ) -> None:
+        create_contract(api_client, unique_site.mpan, ContractFactory.build("2027-01-01", "2027-12-31"))
+        flex_top_ups = [("2027-01-15", "2027-02-14"), ("2027-02-15", "2027-03-14"), ("2027-11-15", "2027-12-14"), ("2027-12-15", "2027-12-31")]
+        for first_day, last_day in flex_top_ups:
+            create_contract(api_client, unique_site.mpan, ContractFactory.build(first_day, last_day, ContractType.FLEX))
+        site_contracts = list_site_contracts(api_client, unique_site.mpan)
+        stored_contracts = [
+            (site_contract["contract_type"], site_contract["start_date"], site_contract["end_date"]) for site_contract in site_contracts
+        ]
+        expected_contracts = [(ContractType.FIXED, "2027-01-01", "2027-12-31")] + [(ContractType.FLEX, *flex_top_up) for flex_top_up in flex_top_ups]
+        assert stored_contracts == expected_contracts, f"{unique_site.mpan} did not keep its FIXED year and every FLEX top-up, oldest first"
+
     def test_api_a_contract_sharing_one_day_with_an_existing_contract_is_rejected(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
         create_contract(api_client, unique_site.mpan, ContractFactory.build("2026-11-01", "2026-11-30"))
         with pytest.raises(ApiError) as overlap_error:

@@ -49,12 +49,16 @@ def unique_site(data_manager: DataManager, site_type: SiteType | None) -> SiteDa
     return data_manager.get_next_available_site(site_type=site_type)
 
 
-@pytest.fixture(scope="function")
-def overlaps_allowed(api_client: ControlRoomClient) -> Iterator[None]:
-    """Lets a test create overlapping contracts. The overlap policy is shared by the whole environment."""
-    set_overlap_policy(api_client, OverlapPolicy.ALLOW)
+@pytest.fixture(scope="class")
+def overlaps_allowed(credentials: UserCredentials) -> Iterator[None]:
+    """Lets a class's tests create overlapping contracts. The overlap policy is shared by the whole environment.
+
+    Switched once per class, with a token of its own, so the policy calls don't come out of each test's 25 requests.
+    """
+    settings_client = ControlRoomClient(ENV, ENV.login(credentials.default_email, credentials.default_password))
+    set_overlap_policy(settings_client, OverlapPolicy.ALLOW)
     yield
-    set_overlap_policy(api_client, OverlapPolicy.REJECT)
+    set_overlap_policy(settings_client, OverlapPolicy.REJECT)
 
 
 @pytest.fixture(scope="function")
