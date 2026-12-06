@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from tenacity import Retrying, retry, retry_if_exception, retry_if_exception_type, stop_after_delay, wait_exponential, wait_fixed
 
+from resources.constants.api_limits import MAX_CONSUMPTION_WINDOW_DAYS
 from resources.constants.timeouts import (
     BILL_MONTH_BACKOFF,
     BILL_MONTH_TIMEOUT,
@@ -212,6 +213,23 @@ def list_month_consumption_days(api_client: ControlRoomClient, mpan_core: str, c
     last_day = first_day.replace(day=calendar.monthrange(year, month_number)[1])
     logging.info(f"Checking the consumption of {mpan_core} in {consumption_month}")
     return list_consumption_days(api_client, first_day.isoformat(), (last_day + timedelta(days=1)).isoformat(), mpan_core)
+
+
+def list_period_consumption_days(api_client: ControlRoomClient, mpan_core: str, first_day: date, last_day: date) -> list[dict[str, Any]]:
+    """The daily totals of a site from first_day to last_day, both included, however long the period.
+
+    One request covers at most MAX_CONSUMPTION_WINDOW_DAYS days, so a longer period is asked for a window at a time,
+    each window starting where the one before it stopped.
+    """
+    logging.info(f"Checking the consumption of {mpan_core} from {first_day} to {last_day}")
+    period_end = last_day + timedelta(days=1)
+    period_days: list[dict[str, Any]] = []
+    window_start = first_day
+    while window_start < period_end:
+        window_end = min(window_start + timedelta(days=MAX_CONSUMPTION_WINDOW_DAYS), period_end)
+        period_days.extend(list_consumption_days(api_client, window_start.isoformat(), window_end.isoformat(), mpan_core))
+        window_start = window_end + timedelta(days=1)
+    return period_days
 
 
 def get_consumption_summary(api_client: ControlRoomClient, mpan_core: str, consumption_month: str) -> dict[str, Any]:

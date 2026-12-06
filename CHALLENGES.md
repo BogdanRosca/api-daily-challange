@@ -2,6 +2,27 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 37. A quarter that skips a day it never asked about (consumption)
+
+`pytest -q` has one failing test: `test_api_a_sites_quarterly_consumption_has_every_day_of_the_quarter_once`. A site sends a read for
+every day of Q4 2026 (1 October to 31 December, 92 days) plus one either side, and the new `list_period_consumption_days` helper lists
+91 daily totals for the quarter. Every read was stored, and the three consumption tests next to it, which ask for a week or a month at a
+time, pass. The test has a site of its own: Ledston Granary (`1300555211107`, now on QA) has joined the pool.
+Challenges 32 (meters, branch `claude/festive-ramanujan-ehs1md`), 33 (hedges, PR #39), 34 (forecasts, PR #40), 35 (tenders, PR #41) and
+36 (contracts, PR #42) are still open. This branch starts from `main` without them.
+
+Find out why and fix it at the root. Read the fake's docstring (Consumption: which days does one request cover, and how many at most?),
+the contract (`GET /consumption` in `resources/openapi/control_room_admin.json`), the docstring of `list_period_consumption_days`, and the
+`Checking the consumption from ... to ...` log lines (which days did each request cover, and which day of the quarter did neither ask for?)
+before you change anything. Then ask yourself: why do a week and a month come back whole? Which is the shortest period that would fail?
+Done when: the suite is green, `make check` is clean, the failing test still sends the same reads and expects every day of the quarter once,
+`list_period_consumption_days` returns each day from `first_day` to `last_day` exactly once whatever the period's length (in a scratch run, try
+1 day, 61, 62, 63, 124, 125 and 365 days, a period that ends on 29 February 2028, and one that starts on 31 December), no request asks for
+more than `MAX_CONSUMPTION_WINDOW_DAYS` days or for a day another request already covered, a period is listed in as few requests as the
+limit allows (two for this quarter, six for a 365-day year, and a year still fits in one token), the expected total still comes from the
+reads the test sent, and you can say in one sentence why the quarter came back a day short and where the bug lives (test, helper, constant or
+factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
