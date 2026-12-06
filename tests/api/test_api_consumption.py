@@ -1,10 +1,16 @@
 import calendar
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 
-from helpers.api_test_helpers import get_consumption_summary, list_consumption_days, list_month_consumption_days, submit_daily_reads
+from helpers.api_test_helpers import (
+    get_consumption_summary,
+    list_consumption_days,
+    list_month_consumption_days,
+    list_period_consumption_days,
+    submit_daily_reads,
+)
 from resources.dependencies.control_room_fake import ControlRoomClient
 from resources.utils.test_data_manager import SiteData
 
@@ -64,6 +70,22 @@ class TestApiConsumption:
         assert consumption_peak == expected_peak, (
             f"The November summary of {unique_site.mpan} named {consumption_summary['peak_day']} as its busiest day, not {expected_peak[0]}"
         )
+
+    def test_api_a_sites_quarterly_consumption_has_every_day_of_the_quarter_once(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        first_day, last_day = date(2026, 10, 1), date(2026, 12, 31)
+        quarter_kwh = {
+            (first_day + timedelta(days=day_offset)).isoformat(): f"{Decimal('20.125') + Decimal('0.5') * day_offset:.3f}"
+            for day_offset in range((last_day - first_day).days + 1)
+        }
+        days_around_quarter = dict.fromkeys(("2026-09-30", "2027-01-01"), self._outside_month_kwh)
+        submit_daily_reads(api_client, unique_site.mpan, {**quarter_kwh, **days_around_quarter})
+        quarter_days = list_period_consumption_days(api_client, unique_site.mpan, first_day, last_day)
+        listed_kwh = {consumption_day["day"]: consumption_day["kwh"] for consumption_day in quarter_days}
+        assert (len(quarter_days), sorted(listed_kwh)) == (len(quarter_kwh), sorted(quarter_kwh)), (
+            f"The Q4 consumption of {unique_site.mpan} listed {len(quarter_days)} daily totals for the quarter's {len(quarter_kwh)} days"
+        )
+        listed_total = sum((Decimal(consumption_day["kwh"]) for consumption_day in quarter_days), Decimal(0))
+        assert listed_total == sum(map(Decimal, quarter_kwh.values())), f"The Q4 consumption of {unique_site.mpan} does not add up its own days"
 
     @classmethod
     def _working_week_and_weekend_reads(cls, consumption_month: str) -> dict[str, str]:
