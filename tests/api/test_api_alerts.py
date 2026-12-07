@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from helpers.api_test_helpers import create_alert_rule, delete_alert_rule, evaluate_day, list_site_alerts
+from helpers.api_test_helpers import create_alert_rule, delete_alert_rule, evaluate_day, evaluate_days, list_site_alerts
 from resources.dependencies.control_room_fake import ControlRoomClient
 from resources.enums.alert_enums import AlertChannel
 from resources.factories.alert_rule import AlertRuleFactory
@@ -70,3 +70,18 @@ class TestApiAlerts:
             ("2026-11-26", AlertChannel.SMS),
         ]
         assert alerted == expected_alerts, f"Rules {email_rule['id']} (EMAIL) and {sms_rule['id']} (SMS) alerted on the wrong days"
+
+    def test_api_two_working_weeks_evaluated_a_week_at_a_time_alert_once_on_each_day_above_the_threshold(
+        self, api_client: ControlRoomClient, unique_site: SiteData
+    ) -> None:
+        alert_rule = create_alert_rule(api_client, unique_site.mpan, AlertRuleFactory.build(threshold_kwh="100.000"))
+        working_weeks = [
+            {"2026-11-30": "96.500", "2026-12-01": "100.000", "2026-12-02": "104.250", "2026-12-03": "99.999", "2026-12-04": "100.001"},
+            {"2026-12-07": "112.000", "2026-12-08": "100.000", "2026-12-09": "87.750", "2026-12-10": "130.500", "2026-12-11": "100.002"},
+        ]
+        for working_week in working_weeks:
+            evaluate_days(api_client, unique_site.mpan, working_week)
+        alerted_days = [site_alert["day"] for site_alert in list_site_alerts(api_client, unique_site.mpan)]
+        assert alerted_days == ["2026-12-02", "2026-12-04", "2026-12-07", "2026-12-10", "2026-12-11"], (
+            f"Rule {alert_rule['id']} did not alert exactly once on each day above its threshold"
+        )

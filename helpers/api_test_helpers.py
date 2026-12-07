@@ -124,6 +124,29 @@ def evaluate_day(api_client: ControlRoomClient, mpan_core: str, day: str, kwh: s
     return evaluation_response.data["triggered_rule_ids"]
 
 
+@retry(
+    retry=retry_if_exception(_too_many_requests),
+    stop=stop_after_delay(EVALUATE_CONSUMPTION_TIMEOUT),
+    wait=wait_exponential(multiplier=1, min=EVALUATE_CONSUMPTION_BACKOFF),
+    reraise=True,
+)
+def evaluate_days(api_client: ControlRoomClient, mpan_core: str, kwh_by_day: dict[str, str]) -> dict[str, list[str]]:
+    """Sends a run of days for evaluation, oldest first, and returns the ids of the rules each day triggered.
+
+    The rate limit is environment-wide, so a run can meet a 429 part-way. A 429 was not processed, so the run is safe to send again.
+    """
+    logging.info(f"Evaluating {len(kwh_by_day)} days for {mpan_core}, {min(kwh_by_day)} to {max(kwh_by_day)}")
+    triggered_by_day: dict[str, list[str]] = {}
+    for day, kwh in kwh_by_day.items():
+        logging.info(f"Evaluating {kwh} kWh on {day} for {mpan_core}")
+        evaluation_response = api_client.evaluate_consumption(mpan_core, {"day": day, "kwh": kwh})
+        assert evaluation_response.status_code == HTTPStatus.CREATED, (
+            f"Expected {HTTPStatus.CREATED}, got {evaluation_response.status_code} for {mpan_core} on {day}"
+        )
+        triggered_by_day[day] = evaluation_response.data["triggered_rule_ids"]
+    return triggered_by_day
+
+
 def list_site_alerts(api_client: ControlRoomClient, mpan_core: str) -> list[dict[str, Any]]:
     """Every alert of a site, following the cursor until the last page."""
     logging.info(f"Checking the alerts of {mpan_core}")
