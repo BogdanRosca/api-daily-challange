@@ -2,6 +2,29 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 38. A Monday that alerted twice (alerts)
+
+`pytest -q` has one failing test: `test_api_two_working_weeks_evaluated_a_week_at_a_time_alert_once_on_each_day_above_the_threshold`.
+A site with an EMAIL rule above 100 kWh is sent two working weeks, one week at a time, with the new `evaluate_days` helper. Every
+`evaluate_days` call returns normally, and its triggered rules for each day are right. But the site's alerts list 7 December twice. The
+three alert tests next to it, which send one day at a time with `evaluate_day`, pass. The test has a site of its own: Sherburn Flour Mill
+(`1300555222115`, now on QA) has joined the pool.
+Challenges 32 (meters, branch `claude/festive-ramanujan-ehs1md`), 33 (hedges, PR #39), 34 (forecasts, PR #40), 35 (tenders, PR #41),
+36 (contracts, PR #42) and 37 (consumption, PR #43) are still open. This branch starts from `main` without them.
+
+Find out why and fix it at the root. Read the fake's docstring (Alerts: what does a 429 tell you was not processed, and what was?),
+AGENTS.md (Retries and waiting), the docstring of `evaluate_days`, and the failing test's `Evaluating ...` and `POST .../evaluations` log
+lines (which days got a 201 before the 429, and which of them were sent again?) before you change anything. Then ask yourself: the first
+week met a 429 too in the full run, so why did it come out right? Would the test still catch this bug if 7 December had been under
+the threshold? And why does the helper's own return value look right?
+Done when: the suite is green, `make check` is clean, the failing test still sends the same two weeks, a week at a time, and expects the
+same five alerts, no day the API answered 201 for is sent again whatever day of a run the 429 lands on (in a scratch run, make a 429 land on
+the first, a middle and the last day of a week, and count the 201s per day in the log), a 429 is still waited out and the day it refused
+is sent again, a run that meets any other error (a 422 for a bad day, a 401) fails at once and is not retried, a rate limit that never
+clears still fails within `EVALUATE_CONSUMPTION_TIMEOUT`, there is one retry policy for evaluations under `helpers/`, not two,
+`evaluate_days` still returns each day's triggered rule ids, the test still fits in one token (25 requests), and you can say in one sentence
+why 7 December alerted twice and where the bug lives (test, helper, fixture, constant or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
