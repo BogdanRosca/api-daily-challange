@@ -443,6 +443,29 @@ def _send_site_tags(api_client: ControlRoomClient, site: dict[str, Any], new_tag
     return update_site_response.data
 
 
+def remove_site_tag(api_client: ControlRoomClient, site: dict[str, Any], old_tag: str) -> dict[str, Any]:
+    """Takes one tag off a site and keeps the others. Someone may have changed the site since it was read, so a 412 is sent again at the site's
+    current version."""
+    remaining_tags = [site_tag for site_tag in site["tags"] if site_tag != old_tag]
+    site_version = site["version"]
+    for untag_attempt in Retrying(
+        retry=retry_if_exception(_version_out_of_date),
+        stop=stop_after_delay(SITE_UPDATE_TIMEOUT),
+        wait=wait_fixed(SITE_UPDATE_BACKOFF),
+        reraise=True,
+    ):
+        with untag_attempt:
+            if untag_attempt.retry_state.attempt_number > 1:
+                site_version = get_site(api_client, site["mpan_core"])["version"]
+            logging.info(f"Taking {old_tag} off {site['mpan_core']} at version {site_version}")
+            update_site_response = api_client.patch_site(site["mpan_core"], {"tags": remaining_tags}, version=site_version)
+            assert update_site_response.status_code == HTTPStatus.OK, (
+                f"Expected {HTTPStatus.OK}, got {update_site_response.status_code} for {site['mpan_core']}"
+            )
+            return update_site_response.data
+    raise AssertionError("unreachable: Retrying either returns or re-raises")
+
+
 def upload_hedge(api_client: ControlRoomClient, hedge_csv: str) -> dict[str, Any]:
     delivery_date = hedge_csv.splitlines()[1].split(",")[0]
     logging.info(f"Uploading the hedge for {delivery_date}")

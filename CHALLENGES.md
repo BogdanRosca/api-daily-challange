@@ -2,6 +2,29 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 39. A tag that came off and took another with it (sites)
+
+`pytest -q` has one failing test: `test_api_a_tag_taken_off_while_another_is_added_leaves_the_added_tag[BUY]`. Two people read an
+onboarded site at the same time: the energy desk tags it `battery-storage` with `add_site_tag`, then facilities takes `cold-store` off
+with the new `remove_site_tag` helper. Both calls return normally, the second after a 412 it retried, but the site ends up with only
+`half-hourly` and `qa-managed`. The test next to it, where two people both add a tag, passes. Garforth Creamery (`1300555233123`, now
+on QA) has joined the pool to make room for it.
+Challenges 32 (meters, branch `claude/festive-ramanujan-ehs1md`), 33 to 38 (PRs #39 to #44) are still open. This branch starts from
+`main` without them.
+
+Find out why and fix it at the root. Read the fake's docstring (Sites: what does a 412 tell you, and what does If-Match protect?),
+AGENTS.md (Retries and waiting, Code), the docstring of `remove_site_tag`, and the failing test's `Tagging ...`, `Taking ... off ...`
+and `PATCH /sites/...` log lines (which version did each PATCH send, which tags did it send, and what did the site look like when
+the retry read it?) before you change anything. Then ask yourself: what did the 412 stop, and what did the retry do with it? Would the
+test still catch this bug if the energy desk had tagged the site after facilities, not before? And why does `add_site_tag` keep both tags?
+Done when: the suite is green, `make check` is clean, the failing test still has the same two people change the site in the same order
+and expects the same three tags, `remove_site_tag` works from a site read any time before and takes off only the tag it was asked to,
+whatever changed since (in a scratch run, between the read and the call: add a tag, take a different tag off, rename the site, or take
+the same tag off by hand, and check every one of those changes survives), taking off a tag the site no longer has is not an error and
+changes nothing else, a 412 that never clears still fails within `SITE_UPDATE_TIMEOUT` and says what it was waiting for, a 428 or a 422
+is not retried, there is one 412 retry for site tags under `helpers/`, not two, the test still fits in one token (25 requests), and you
+can say in one sentence why `battery-storage` was lost and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
