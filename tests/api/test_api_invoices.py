@@ -3,7 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
 
-from helpers.api_test_helpers import bill_month, get_consumption_summary, list_site_invoices, submit_daily_reads
+from helpers.api_test_helpers import bill_month, get_consumption_summary, get_standing_invoice, list_site_invoices, submit_daily_reads
 from resources.dependencies.control_room_fake import ControlRoomClient
 from resources.enums.site_enums import SiteType
 from resources.factories.daily_read import DailyReadFactory
@@ -15,6 +15,9 @@ class TestApiInvoices:
     _unit_rate_pence_per_kwh = "24.6"
     _fortnight = 14
     _start_date = date.fromisoformat("2026-11-01")
+    _corrected_month_start = date.fromisoformat("2026-10-01")
+    _corrected_day = "2026-10-06"
+    _actual_kwh = "18.375"
 
     def test_api_two_billed_months_give_two_invoices_with_rounded_amounts(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
         bill_month(api_client, unique_site.mpan, "2026-10", "100.500", "10.5")
@@ -35,6 +38,24 @@ class TestApiInvoices:
             for billing_month, (consumption_kwh, unit_rate) in billed_usage.items()
         }
         assert billed_amounts == expected_amounts, f"{unique_site.mpan} ({unique_site.site_type}) was not billed in whole pence"
+
+    def test_api_a_month_billed_again_after_a_corrected_read_is_charged_for_the_corrected_kwh(
+        self, api_client: ControlRoomClient, unique_site: SiteData
+    ) -> None:
+        estimated_kwh = DailyReadFactory.build(self._fortnight, first_day=self._corrected_month_start)
+        billing_month = min(estimated_kwh)[:7]
+        submit_daily_reads(api_client, unique_site.mpan, estimated_kwh)
+        estimated_summary = get_consumption_summary(api_client, unique_site.mpan, billing_month)
+        bill_month(api_client, unique_site.mpan, billing_month, estimated_summary["total_kwh"], self._unit_rate_pence_per_kwh)
+        submit_daily_reads(api_client, unique_site.mpan, {self._corrected_day: self._actual_kwh})
+        corrected_summary = get_consumption_summary(api_client, unique_site.mpan, billing_month)
+        bill_month(api_client, unique_site.mpan, billing_month, corrected_summary["total_kwh"], self._unit_rate_pence_per_kwh)
+        standing_invoice = get_standing_invoice(api_client, unique_site.mpan, billing_month)
+        corrected_kwh = sum(map(Decimal, {**estimated_kwh, self._corrected_day: self._actual_kwh}.values()))
+        expected_pence = self._billed_pence(f"{corrected_kwh}", self._unit_rate_pence_per_kwh, unique_site.site_type)
+        assert standing_invoice["amount_pence"] == expected_pence, (
+            f"{unique_site.mpan} stands billed {standing_invoice['amount_pence']}p for {billing_month}, not {expected_pence}p for {corrected_kwh} kWh"
+        )
 
     def test_api_a_month_is_billed_for_every_kwh_read_in_it(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
         fortnight_kwh = DailyReadFactory.build(self._fortnight, first_day=self._start_date)

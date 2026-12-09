@@ -255,6 +255,14 @@ def list_site_invoices(api_client: ControlRoomClient, mpan_core: str) -> list[di
     return list_invoices_response.data["items"]
 
 
+def get_standing_invoice(api_client: ControlRoomClient, mpan_core: str, billing_month: str) -> dict[str, Any]:
+    """The invoice that stands for a month. A month billed again (a correction) keeps every invoice, and the newest stands: ids only go up."""
+    month_invoices = [site_invoice for site_invoice in list_site_invoices(api_client, mpan_core) if site_invoice["billing_month"] == billing_month]
+    standing_invoice = max(month_invoices, key=lambda month_invoice: month_invoice["id"])
+    logging.info(f"{billing_month} of {mpan_core} has {len(month_invoices)} invoices; {standing_invoice['id']} stands")
+    return standing_invoice
+
+
 class _UploadNotFinished(Exception):
     """The upload is still QUEUED or PROCESSING, so the wait goes on."""
 

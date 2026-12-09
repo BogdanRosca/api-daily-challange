@@ -2,6 +2,31 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 40. A correction that lost to the bill it corrected (invoices)
+
+`pytest -q` has one failing test: `test_api_a_month_billed_again_after_a_corrected_read_is_charged_for_the_corrected_kwh`. A site sends
+a fortnight of estimated October reads and October is billed at the summary's total. Then the 6 October estimate is replaced by the actual
+read, October is billed again, and `get_standing_invoice` (new) says October still stands at the estimated 17134p, not the corrected 16445p.
+Run on its own (`pytest -k corrected_kwh`) it passes. The other invoice tests pass, and nothing in billing or the summary is wrong. Kippax
+Laundry (`1300555244131`, now on QA) has joined the pool to make room for it.
+Challenges 32 (meters, branch `claude/festive-ramanujan-ehs1md`) and 33 to 39 (PRs #39 to #45) are still open. This branch starts from
+`main` without them.
+
+Find out why and fix it at the root. Read the fake's docstring (Invoices), the contract (`Invoice` and `GET /sites/{mpan_core}/invoices`
+in `resources/openapi/control_room_admin.json`: what does it promise about an `id`, and about the order of two invoices for the same
+month?), the docstring of `get_standing_invoice`, and the failing test's `POST .../invoices` and `... stands` log lines (which id did each
+October bill get, and which one stood?) before you change anything. Then compare them with the same lines from the run on its own. Then
+ask yourself: why does the test pass alone? Would it still pass on its own on a QA that had billed a few hundred invoices before this run
+(the real one has)?
+Done when: the suite is green, `make check` is clean, the failing test still bills the same October twice, with the same correction in
+between, and expects the same amount worked out from the reads it sent and the rate (not from the summary or the invoice under test), it
+passes in the full run, on its own, with the invoice file on its own and with the tests in the file in reverse order, the invoice found to
+stand is the correction whatever ids billing hands out (`invoice_9` then `invoice_10`, `inv-7f3a` then `inv-02c1`), nothing under `helpers/` or `tests/` orders, compares or parses invoice ids, or
+relies on the order of two invoices for the same month, the estimated bill is still on the site's list after the correction and still
+charges what it did (a correction bills again, it doesn't replace), a month with no invoice to find fails with a message that names the
+site and the month (not a bare `ValueError` or `StopIteration`), the test still fits in one token (25 requests), and you can say in one
+sentence why the estimate stood in the full run and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
