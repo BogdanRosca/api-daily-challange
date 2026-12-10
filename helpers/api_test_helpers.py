@@ -87,6 +87,25 @@ def hand_over_primary_contact(api_client: ControlRoomClient, mpan_core: str, new
     return new_primary
 
 
+def replace_on_call_rota(
+    api_client: ControlRoomClient, mpan_core: str, outgoing_rota: list[dict[str, Any]], incoming_payloads: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Puts a new on-call rota (OPERATIONS contacts) on a site, then takes the outgoing one off: the site is never without cover."""
+    incoming_rota = [create_contact(api_client, mpan_core, incoming_payload) for incoming_payload in incoming_payloads]
+    logging.info(f"Putting {[incoming_contact['id'] for incoming_contact in incoming_rota]} on call at {mpan_core}")
+    still_on_call = outgoing_rota
+    for outgoing_contact in still_on_call:
+        _take_off_call(api_client, mpan_core, outgoing_contact, still_on_call)
+    return incoming_rota
+
+
+def _take_off_call(api_client: ControlRoomClient, mpan_core: str, outgoing_contact: dict[str, Any], still_on_call: list[dict[str, Any]]) -> None:
+    """Deletes one outgoing on-call contact and crosses it off, so a failed handover says who is still on call."""
+    delete_contact(api_client, outgoing_contact["id"])
+    still_on_call.remove(outgoing_contact)
+    logging.info(f"Took {outgoing_contact['id']} off call at {mpan_core}; still on call: {[on_call['id'] for on_call in still_on_call]}")
+
+
 def create_alert_rule(api_client: ControlRoomClient, mpan_core: str, alert_rule_payload: dict[str, Any]) -> dict[str, Any]:
     logging.info(f"Adding alert rule {alert_rule_payload['name']} to {mpan_core}")
     create_rule_response = api_client.create_alert_rule(mpan_core, alert_rule_payload)
