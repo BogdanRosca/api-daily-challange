@@ -2,6 +2,27 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 41. A rota that kept one engineer on call (contacts)
+
+`pytest -q` has one failing test: `test_api_a_new_on_call_rota_takes_every_outgoing_contact_off_call`. A site with a PRIMARY and three
+OPERATIONS contacts on call is handed to a new two-person rota with the new `replace_on_call_rota` helper. Every `DELETE` it sends answers
+204, yet one of the three outgoing engineers is still on call when the test reads the site back. The new test next to it,
+`test_api_a_rota_handover_leaves_the_sites_primary_and_billing_contacts_as_they_were`, hands over a one-person rota and passes. Each has a
+site of its own: Swillington Forge (`1300555255139`) and Micklefield Sawmill (`1300555266147`), now on QA, have joined the pool.
+Challenges 32 (meters, branch `claude/festive-ramanujan-ehs1md`) and 33 to 40 (PRs #39 to #46) are still open. This branch starts from
+`main` without them.
+
+Find out why and fix it at the root. Read the fake's docstring (Site contacts), AGENTS.md (Code), the docstrings of `replace_on_call_rota`
+and `_take_off_call`, and the `Took ... off call` and `DELETE /contacts/...` log lines (how many outgoing contacts went in, how many
+deletes went out, and which one was never sent?) before you change anything. Then put a breakpoint after the call in the test: what is
+in the test's own `outgoing_rota` list now? Then ask yourself: why does a one-person rota work? Which rota sizes would work, and which would
+leave someone on call? `make check` is clean on this branch: why didn't ruff catch it?
+Done when: the suite is green, `make check` is clean, the failing test still hands the same three-person rota to the same two newcomers and
+expects only the newcomers on call, every outgoing contact is deleted for a rota of 0, 1, 2, 3 and 5 (count the `DELETE` lines in a
+scratch run), the helper leaves the lists it is given exactly as they were (compare the caller's list before and after the call), a delete
+that fails part-way still says who is left on call, every test in `test_api_contacts.py` still fits in one token (25 requests), and you
+can say in one sentence why one engineer stayed on call and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
