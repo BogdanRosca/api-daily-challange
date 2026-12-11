@@ -4,7 +4,13 @@ from decimal import Decimal
 
 import pytest
 
-from helpers.api_test_helpers import get_consumption_summary, list_consumption_days, list_month_consumption_days, submit_daily_reads
+from helpers.api_test_helpers import (
+    get_consumption_summary,
+    get_daily_average_kwh,
+    list_consumption_days,
+    list_month_consumption_days,
+    submit_daily_reads,
+)
 from resources.dependencies.control_room_fake import ControlRoomClient
 from resources.utils.test_data_manager import SiteData
 
@@ -63,6 +69,22 @@ class TestApiConsumption:
         expected_peak = (self._busiest_day(month_kwh), Decimal(self._peak_kwh))
         assert consumption_peak == expected_peak, (
             f"The November summary of {unique_site.mpan} named {consumption_summary['peak_day']} as its busiest day, not {expected_peak[0]}"
+        )
+
+    def test_api_a_sites_daily_average_for_a_week_is_its_kwh_over_seven_days(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        week_kwh = {
+            "2026-11-02": "112.250",
+            "2026-11-03": "98.500",
+            "2026-11-04": "120.000",
+            "2026-11-05": "105.750",
+            "2026-11-06": "131.125",
+            "2026-11-07": "87.375",
+            "2026-11-08": "101.000",
+        }
+        submit_daily_reads(api_client, unique_site.mpan, {**week_kwh, "2026-11-01": self._outside_month_kwh, "2026-11-09": self._outside_month_kwh})
+        # 756.000 kWh over the seven days from Monday 2 to Sunday 8 November
+        assert get_daily_average_kwh(api_client, unique_site.mpan, "2026-11-02", "2026-11-09") == Decimal("108.000"), (
+            f"{unique_site.mpan} did not average 108.000 kWh a day in the week of 2 November"
         )
 
     @classmethod

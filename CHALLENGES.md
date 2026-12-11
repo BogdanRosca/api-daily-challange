@@ -2,6 +2,30 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 42. Four weeks of readings averaged over twenty-nine days (meters)
+
+`pytest -q` has one failing test: `test_api_a_meters_daily_average_is_its_usage_over_the_days_between_its_readings`. An AMR meter is
+read every Monday in November, from 4210.500 kWh on the 2nd to 4614.400 kWh on the 30th, and the new `get_meter_daily_average_kwh` helper
+says it averaged `13.928` kWh a day where the test worked out `14.425`. The new consumption test,
+`test_api_a_sites_daily_average_for_a_week_is_its_kwh_over_seven_days`, averages a week of daily reads with the new
+`get_daily_average_kwh` and passes, and so does every other test. Nothing in the readings, the registers or the usage is wrong. Each new
+test has a site of its own: Hemsworth Colliery Works (`1300555277155`) and Featherstone Chandlery (`1300555288163`), now on QA, have joined
+the pool. Challenges 32 (meters, branch `claude/festive-ramanujan-ehs1md`) and 33 to 41 (PRs #39 to #47) are still open. This branch starts
+from `main` without them.
+
+Find out why and fix it at the root. Read the fake's docstring (Consumption, Meters), the contract (`Reading` and `ReadingRequest` against
+the daily reads in `resources/openapi/control_room_admin.json`), the docstrings of `get_meter_daily_average_kwh`, `get_daily_average_kwh`
+and `_days_covered`, and the `Meter ... recorded ... kWh over ... days` log line before you change anything. Then ask yourself: what does
+one daily read stand for, and what does one register reading stand for? Why is the consumption average right with the same helper? And
+which of the three functions is wrong?
+Done when: the suite is green, `make check` is clean, the failing test still sends the same five readings and expects the same hand-worked
+`14.425`, the consumption test still sends the same week and expects `108.000`, a meter's average is right for two readings one day apart,
+a month apart, across 29 February 2028 and across both clock-change weekends (work each one out by hand in a scratch run), a meter with only
+one reading fails at once and names the meter and its one reading (not a `ZeroDivisionError` or a `decimal` exception), a meter whose
+register stayed level averages `0.000`, `get_daily_average_kwh` still counts both its first and its last day, anything left in `helpers/`
+that counts days says in its name or docstring which way it counts, and you can say in one sentence why the meter came out 0.497 kWh a day
+light and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
