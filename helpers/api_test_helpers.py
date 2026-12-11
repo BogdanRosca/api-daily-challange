@@ -6,7 +6,7 @@ import calendar
 import logging
 import uuid
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from http import HTTPStatus
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -189,6 +189,16 @@ def get_meter_usage_kwh(api_client: ControlRoomClient, meter_id: str) -> Decimal
     return Decimal(latest_reading["register_kwh"]) - Decimal(first_reading["register_kwh"])
 
 
+def get_meter_daily_average_kwh(api_client: ControlRoomClient, meter_id: str) -> Decimal:
+    """A meter's average kWh a day from its first reading to its latest, to the nearest watt-hour (halves up)."""
+    meter_readings = list_meter_readings(api_client, meter_id)
+    first_reading, latest_reading = meter_readings[0], meter_readings[-1]
+    meter_usage_kwh = Decimal(latest_reading["register_kwh"]) - Decimal(first_reading["register_kwh"])
+    covered_days = _days_covered(first_reading["read_at"], latest_reading["read_at"])
+    logging.info(f"Meter {meter_id} recorded {meter_usage_kwh} kWh over {covered_days} days")
+    return (meter_usage_kwh / covered_days).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+
+
 def submit_daily_reads(api_client: ControlRoomClient, mpan_core: str, kwh_by_day: dict[str, str]) -> None:
     logging.info(f"Submitting {len(kwh_by_day)} daily reads for {mpan_core}")
     daily_reads_response = api_client.submit_daily_reads(mpan_core, {"reads": [{"day": day, "kwh": kwh} for day, kwh in kwh_by_day.items()]})
@@ -212,6 +222,21 @@ def list_month_consumption_days(api_client: ControlRoomClient, mpan_core: str, c
     last_day = first_day.replace(day=calendar.monthrange(year, month_number)[1])
     logging.info(f"Checking the consumption of {mpan_core} in {consumption_month}")
     return list_consumption_days(api_client, first_day.isoformat(), (last_day + timedelta(days=1)).isoformat(), mpan_core)
+
+
+def _days_covered(first_day: str, last_day: str) -> int:
+    """How many days a run of days covers, from first_day to last_day, both included."""
+    return (date.fromisoformat(last_day) - date.fromisoformat(first_day)).days + 1
+
+
+def get_daily_average_kwh(api_client: ControlRoomClient, mpan_core: str, from_date: str, to_date: str) -> Decimal:
+    """A site's average kWh a day over the days it has reads for, from from_date up to, but not including, to_date."""
+    consumption_days = list_consumption_days(api_client, from_date, to_date, mpan_core)
+    assert consumption_days, f"{mpan_core} has no reads from {from_date} to {to_date}"
+    total_kwh = sum((Decimal(consumption_day["kwh"]) for consumption_day in consumption_days), Decimal(0))
+    covered_days = _days_covered(consumption_days[0]["day"], consumption_days[-1]["day"])
+    logging.info(f"{mpan_core} used {total_kwh} kWh over {covered_days} days")
+    return (total_kwh / covered_days).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
 
 
 def get_consumption_summary(api_client: ControlRoomClient, mpan_core: str, consumption_month: str) -> dict[str, Any]:

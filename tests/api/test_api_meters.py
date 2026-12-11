@@ -3,8 +3,9 @@ from http import HTTPStatus
 
 import pytest
 
-from helpers.api_test_helpers import get_meter_usage_kwh, list_site_meters, register_meter, submit_meter_reading
+from helpers.api_test_helpers import get_meter_daily_average_kwh, get_meter_usage_kwh, list_site_meters, register_meter, submit_meter_reading
 from resources.dependencies.control_room_fake import ApiError, ControlRoomClient
+from resources.enums.meter_enums import MeterType
 from resources.factories.meter import MeterFactory
 from resources.utils.test_data_manager import SiteData
 
@@ -44,3 +45,21 @@ class TestApiMeters:
         for read_at, register_kwh in weekly_registers.items():
             submit_meter_reading(api_client, meter["id"], read_at, register_kwh)
         assert get_meter_usage_kwh(api_client, meter["id"]) == Decimal("118.500"), f"{meter['id']} did not record 118.500 kWh in November"
+
+    def test_api_a_meters_daily_average_is_its_usage_over_the_days_between_its_readings(
+        self, api_client: ControlRoomClient, unique_site: SiteData
+    ) -> None:
+        weekly_registers = {
+            "2026-11-02": "4210.500",
+            "2026-11-09": "4321.800",
+            "2026-11-16": "4398.100",
+            "2026-11-23": "4522.700",
+            "2026-11-30": "4614.400",
+        }
+        meter = register_meter(api_client, unique_site.mpan, MeterFactory.build(MeterType.AMR))
+        for read_at, register_kwh in weekly_registers.items():
+            submit_meter_reading(api_client, meter["id"], read_at, register_kwh)
+        # 403.900 kWh from the read on Monday 2 November to the read on Monday 30 November, four weeks later
+        assert get_meter_daily_average_kwh(api_client, meter["id"]) == Decimal("14.425"), (
+            f"{meter['id']} did not average 14.425 kWh a day between its weekly readings in November"
+        )
