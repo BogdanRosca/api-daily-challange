@@ -165,6 +165,7 @@ class QaEnvironment:
         ("1300555145059", "Normanton Ropeworks", "BUY"),
         ("1300555156067", "Methley Maltings", "BUY"),
         ("1300555167075", "Rothwell Brickworks", "BUY"),
+        ("1300555299171", "Sharlston Dyeworks", "BUY"),
         ("1900987651234", "Camp Nou", "BUY"),
         ("1900987651235", "Camp Nou 2", "BUY"),
         ("1900987651236", "Camp Nou 3", "BUY"),
