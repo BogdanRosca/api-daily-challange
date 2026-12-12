@@ -170,6 +170,24 @@ def submit_meter_reading(api_client: ControlRoomClient, meter_id: str, read_at: 
     return submit_reading_response.data
 
 
+def _current_meter(api_client: ControlRoomClient, mpan_core: str) -> dict[str, Any]:
+    """The meter the site has now: the one registered last. registered_at is to the second, so the higher id breaks a tie."""
+    site_meters = list_site_meters(api_client, mpan_core)
+    return max(site_meters, key=lambda site_meter: (site_meter["registered_at"], site_meter["id"]))
+
+
+def exchange_meter(
+    api_client: ControlRoomClient, mpan_core: str, exchange_day: str, closing_register_kwh: str, new_meter_payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Swaps the site's current meter for a new one: a closing reading on the outgoing meter, then the new meter, read at zero on the same day."""
+    outgoing_meter = _current_meter(api_client, mpan_core)
+    logging.info(f"Exchanging {outgoing_meter['id']} ({outgoing_meter['serial_number']}) at {mpan_core} on {exchange_day}")
+    submit_meter_reading(api_client, outgoing_meter["id"], exchange_day, closing_register_kwh)
+    incoming_meter = register_meter(api_client, mpan_core, new_meter_payload)
+    submit_meter_reading(api_client, incoming_meter["id"], exchange_day, "0.000")
+    return incoming_meter
+
+
 def list_meter_readings(api_client: ControlRoomClient, meter_id: str) -> list[dict[str, Any]]:
     """Every reading of a meter, oldest first."""
     logging.info(f"Checking the readings of {meter_id}")

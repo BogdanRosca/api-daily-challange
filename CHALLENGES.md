@@ -2,6 +2,26 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 43. A meter that was closed twice (meters)
+
+`pytest -q` has one failing test: `test_api_a_meter_exchanged_twice_in_a_month_records_each_meters_own_usage`. A site's meter is
+exchanged on 12 November with the new `exchange_meter` helper, and the replacement is exchanged again on 23 November. The first
+exchange goes through. The second fails with `422 register can't go backwards (latest is 18411.250)`. Run on its own
+(`pytest -k exchanged_twice`) it passes, and so do the other 40 tests. The test has a site of its own: Sharlston Dyeworks
+(`1300555299171`, now on QA) has joined the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Meters), the contract (`GET /sites/{mpan_core}/meters`), the docstring
+of `_current_meter`, and the `Exchanging ...` and `POST /sites/.../meters` log lines of a full run and of the test on its own (which meter
+did each exchange close, and which meters had the site registered by then?) before you change anything. Then ask yourself: why does it
+pass on its own? And would it pass on its own on a QA environment that keeps its data (the real one does)?
+Done when: the suite is green, `make check` is clean, the failing test still makes the same two exchanges with the same readings and
+expects the same usage per meter, `exchange_meter` closes the meter the site has now on a site with one meter, two, six and eleven
+(a page is 5 meters), however many meters the run has registered before (in a scratch run, register 90 meters on another pool site first),
+and when every meter on the site was registered in the same second, nothing under `helpers/` or `tests/` works out which meter
+came last from an id or from `registered_at`, every test in `test_api_meters.py` still fits in one token (count the requests in the log: 25
+is the limit), and you can say in one sentence why only the second exchange failed, why only in the suite, and where the bug lives
+(test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
