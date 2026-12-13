@@ -2,6 +2,25 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 44. A clock-change week hedged seven times over (hedges)
+
+`pytest -q` has one failing test: `test_api_a_week_of_desk_trades_is_hedged_once_per_delivery_day`. The trading desk exports a week of
+trades (23 to 27 October, eight trades) in the order they were struck, and the new `hedge_desk_trades` helper hedges each delivery day for
+its total traded volume. Every `POST /hedges` answers 201, and 25 October (the autumn clock change) gets its 50 periods. But the test expected five
+hedges and gets seven: the 24th and the 25th each come back twice, and neither one carries the day's full volume. The four other hedge tests
+pass. Hedges don't need a site, so the pool hasn't changed. Start from `main`: this branch is cut from it, not from the open challenge PRs.
+
+Find out why and fix it at the root. Read the docstring of `hedge_desk_trades`, the fake's docstring (Hedges) and the `Hedging ...` and
+`POST /hedges` log lines (how many hedges did each delivery day get, and which trades went into each one?) before you change anything. Then
+ask yourself: would the helper have done the right thing if the desk had exported the trades already grouped by day? Is the clock change
+involved at all?
+Done when: the suite is green, `make check` is clean, the test still sends the same eight trades in the same order and expects the same five
+hand-worked hedges, each delivery day is hedged exactly once for the sum of its trades however the export is ordered (in a scratch run try the
+trades reversed, shuffled, already grouped by day, with one day traded once, and with every trade on one day, and count the `POST /hedges`
+lines), the hedges come back in delivery-day order whatever order the export is in, volumes are added up as `Decimal` and never go through a
+float, an export with no trades fails at once and says so (not an empty list that a test could loop over zero times), and you can say in one
+sentence why the 24th and the 25th were hedged twice and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by

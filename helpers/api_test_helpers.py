@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import itertools
 import logging
 import uuid
 from datetime import date, datetime, timedelta
@@ -33,6 +34,7 @@ from resources.enums.contract_enums import ContractType, OverlapPolicy
 from resources.enums.forecast_enums import UploadStatus
 from resources.enums.tender_enums import TenderStatus
 from resources.factories.contract import ContractFactory
+from resources.factories.hedge import HedgeFactory
 
 
 def create_contact(api_client: ControlRoomClient, mpan_core: str, contact_payload: dict[str, Any]) -> dict[str, Any]:
@@ -451,6 +453,19 @@ def upload_hedge(api_client: ControlRoomClient, hedge_csv: str) -> dict[str, Any
         f"Expected {HTTPStatus.CREATED}, got {upload_hedge_response.status_code} for {delivery_date}"
     )
     return upload_hedge_response.data
+
+
+def hedge_desk_trades(api_client: ControlRoomClient, desk_trades: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    """Hedges each delivery day of the desk's export once, for the day's total traded MWh, and returns the hedges in delivery-day order.
+
+    The desk exports one (delivery_date, volume_mwh) row per trade, in the order the trades were struck.
+    """
+    stored_hedges: list[dict[str, Any]] = []
+    for delivery_date, day_trades in itertools.groupby(desk_trades, key=lambda desk_trade: desk_trade[0]):
+        day_volume_mwh = sum((Decimal(traded_mwh) for _trade_date, traded_mwh in day_trades), Decimal(0))
+        logging.info(f"Hedging {day_volume_mwh} MWh traded for delivery on {delivery_date}")
+        stored_hedges.append(upload_hedge(api_client, HedgeFactory.build_for_day_volume(delivery_date, f"{day_volume_mwh:.3f}")))
+    return stored_hedges
 
 
 class _TenderNotPriced(Exception):
