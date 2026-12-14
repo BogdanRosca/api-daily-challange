@@ -2,6 +2,26 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 45. A solar farm quoted another site's price (tenders)
+
+`pytest -q` has one failing test: `test_api_a_sell_site_is_quoted_its_own_rate_for_each_length_it_asks_for[SELL]`. A SELL site asks the
+new `price_contract_lengths` helper for 12- and 36-month quotes and gets both back at `24.6`p, the BUY rate, on another site's MPAN. Run on
+its own (`pytest -k quoted`) it passes. `test_api_each_contract_length_gets_its_own_priced_tender` now prices its BUY site through the same
+helper and passes, and so do the other tender tests. The test has a site of its own: Keyingham Solar Farm (`1900987655499`, now on QA) has
+joined the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Everywhere, Tenders), AGENTS.md (Code, Test data factories, Fixtures), the
+docstring of `_PricedTenders` and the failing test's log (how many `POST .../tenders` did the SELL site send, and which site are its quotes
+for?) before you change anything. Then ask yourself: why does it pass on its own? Would it pass if the BUY test ran after it, or were
+deselected (`pytest -k "tender and not each_contract_length"`)? And is the reason given for the shortcut true (count the requests each tender test makes)?
+Done when: the suite is green, `make check` is clean, the failing test still asks for the same two lengths for its own SELL site and expects
+the same rate, every `price_contract_lengths` call requests and waits for one tender per length it is given, for the site it is given, and
+returns only those lengths (in a scratch run, price two sites back to back with overlapping lengths, in either order, and price one site
+twice), the 12/24/36 test still proves each length gets its own tender, the tender tests pass in any order and each still fits in one token
+(25 requests: count them in the log), an unsupported length (18) still fails at once with the 422, nothing under `helpers/` remembers what
+the API said between calls, and you can say in one sentence why the SELL site got
+BUY quotes and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
