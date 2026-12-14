@@ -5,6 +5,7 @@ from __future__ import annotations
 import calendar
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from http import HTTPStatus
@@ -488,6 +489,25 @@ def get_priced_tender(api_client: ControlRoomClient, mpan_core: str, contract_mo
     """Prices a contract length for a site: asks for one tender, then waits for that tender to be PRICED."""
     pending_tender = request_tender(api_client, mpan_core, contract_months)
     return wait_for_priced_tender(api_client, pending_tender["id"])
+
+
+class _PricedTenders:
+    """Priced tenders by contract length. A tender takes four of a token's 25 requests, so a length that has been priced is not asked for again."""
+
+    _priced_by_length: dict[int, dict[str, Any]] = {}
+
+    @classmethod
+    def for_lengths(cls, api_client: ControlRoomClient, mpan_core: str, contract_lengths: Sequence[int]) -> dict[int, dict[str, Any]]:
+        for contract_months in contract_lengths:
+            if contract_months not in cls._priced_by_length:
+                cls._priced_by_length[contract_months] = get_priced_tender(api_client, mpan_core, contract_months)
+        return {contract_months: cls._priced_by_length[contract_months] for contract_months in contract_lengths}
+
+
+def price_contract_lengths(api_client: ControlRoomClient, mpan_core: str, contract_lengths: Sequence[int]) -> dict[int, dict[str, Any]]:
+    """Prices each contract length for a site and returns the priced tenders by length, in the order asked for."""
+    logging.info(f"Pricing {', '.join(str(contract_months) for contract_months in contract_lengths)}-month tenders for {mpan_core}")
+    return _PricedTenders.for_lengths(api_client, mpan_core, contract_lengths)
 
 
 def create_area(api_client: ControlRoomClient, mpan_core: str, area_payload: dict[str, Any]) -> dict[str, Any]:
