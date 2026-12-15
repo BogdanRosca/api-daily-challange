@@ -2,6 +2,28 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 46. A late reading that the feed put last (alerts)
+
+`pytest -q` has one failing test: `test_api_a_sites_alert_feed_shows_its_newest_alerts_first`. A site with one EMAIL rule above 100 kWh
+is sent eight days of consumption, the 1 December reading arriving late, after the rest of the week. The new `get_alert_feed` helper
+should show the three newest alerts, but the feed shows `2026-12-08, 2026-12-07, 2026-12-05` where the test expects
+`2026-12-01, 2026-12-08, 2026-12-07`. Run on its own (`pytest -k newest_alerts_first`) it passes. The other alert tests pass, and nothing in
+the alert engine or the alert list is wrong. The test has a site of its own: Allerton Tileworks (`1300555310189`, now on QA) has joined
+the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Everywhere, Alerts), the contract (`GET /sites/{mpan_core}/alerts` and the
+`Alert` schema in `resources/openapi/control_room_admin.json`), the docstring of `get_alert_feed`, and the `The alert feed of ... shows`
+log line in both runs (which ids did the feed pick, and which ids did the test's alerts get on their own and in the full run?) before you
+change anything. Then ask yourself: why does the test pass on its own? Which test before it decides whether it fails? And would sorting
+the feed by `day` put it right?
+Done when: the suite is green, `make check` is clean, the failing test still sends the same eight readings in the same order and expects
+the same three days, it passes on its own, in the full run and with any number of alerts raised on QA before it (in a scratch run, raise
+ten, ninety-five or a hundred alerts on another site first), nothing works out how new an alert is from its `id` (as text or as a number:
+the contract promises nothing about ids) or from its `day`, the feed shows no more than `feed_size` alerts and handles a site with no
+alerts, fewer alerts than `feed_size`, exactly `feed_size` and more alerts than fit on one page, the test still fits in one token (count the
+requests in the log: 25 is the limit), and you can say in one sentence why the feed put the late alert last and where the bug lives (test,
+helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by

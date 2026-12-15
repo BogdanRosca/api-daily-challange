@@ -138,6 +138,14 @@ def list_site_alerts(api_client: ControlRoomClient, mpan_core: str) -> list[dict
             return site_alerts
 
 
+def get_alert_feed(api_client: ControlRoomClient, mpan_core: str, feed_size: int) -> list[dict[str, Any]]:
+    """The site's newest alerts, newest first, at most feed_size of them: what the site's alert feed shows. Alert ids go up as alerts are raised."""
+    site_alerts = list_site_alerts(api_client, mpan_core)
+    newest_first = sorted(site_alerts, key=lambda site_alert: site_alert["id"], reverse=True)
+    logging.info(f"The alert feed of {mpan_core} shows {[site_alert['id'] for site_alert in newest_first[:feed_size]]}")
+    return newest_first[:feed_size]
+
+
 def register_meter(api_client: ControlRoomClient, mpan_core: str, meter_payload: dict[str, Any]) -> dict[str, Any]:
     logging.info(f"Registering meter {meter_payload['serial_number']} at {mpan_core}")
     register_meter_response = api_client.register_meter(mpan_core, meter_payload)
