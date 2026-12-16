@@ -2,6 +2,27 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 47. A busiest day that was a quiet Sunday (consumption)
+
+`pytest -q` has one failing test: `test_api_a_sites_three_busiest_days_of_a_month_are_its_three_biggest_reads`. A site that works
+Monday to Friday (42.500 kWh) and ticks over at weekends (8.250 kWh) has four busy days in November: 118.750 kWh on the 11th and the
+25th, 102.125 on the 24th and 95.000 on the 19th. The new `list_busiest_days` helper names the 19th, then Sunday 1 November and Saturday
+the 7th as the three busiest. Every read went in, the daily list gives every day back with the right kWh, and the other consumption
+tests pass. To make room for the new test, Garforth Pottery (`1300555320190`, now on QA) has joined the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Consumption), the contract (the daily consumption list in
+`resources/openapi/control_room_admin.json`: what type is `kwh`?), the docstring of `list_busiest_days`, and the `The 3 busiest days of ...`
+log line (which kWh came first, and what do they have in common that 118.750 doesn't?) before you change anything. Then ask yourself:
+would the helper have ranked the reads of `test_api_a_sites_daily_consumption_for_a_month_matches_its_monthly_summary` right? Why? And
+what would it do in a month where every day is above 100 kWh?
+Done when: the suite is green, `make check` is clean, the failing test still sends the same reads and expects the same three hand-worked
+days, `list_busiest_days` ranks days by how much they used, whatever the number of digits (in a scratch run, try `8.250` against `42.500`,
+`99.999` against `100.000`, and a day of `1000.000`), puts the earlier day first on a tie whatever order the days come back in (shuffle
+them in a scratch run), compares kWh by value and never through a float, asking for more busiest days than the month has reads (or for
+none) fails at once and names the site, the month and how many days it found (not a short list, not an `IndexError`), the expected days
+still come from the reads the test sent and not from the helper or the summary under test, and you can say in one sentence why a quiet
+Sunday outranked a 118.750 kWh day and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
