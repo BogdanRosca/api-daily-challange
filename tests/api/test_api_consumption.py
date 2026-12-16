@@ -4,7 +4,13 @@ from decimal import Decimal
 
 import pytest
 
-from helpers.api_test_helpers import get_consumption_summary, list_consumption_days, list_month_consumption_days, submit_daily_reads
+from helpers.api_test_helpers import (
+    get_consumption_summary,
+    list_busiest_days,
+    list_consumption_days,
+    list_month_consumption_days,
+    submit_daily_reads,
+)
 from resources.dependencies.control_room_fake import ControlRoomClient
 from resources.utils.test_data_manager import SiteData
 
@@ -64,6 +70,16 @@ class TestApiConsumption:
         assert consumption_peak == expected_peak, (
             f"The November summary of {unique_site.mpan} named {consumption_summary['peak_day']} as its busiest day, not {expected_peak[0]}"
         )
+
+    def test_api_a_sites_three_busiest_days_of_a_month_are_its_three_biggest_reads(
+        self, api_client: ControlRoomClient, unique_site: SiteData
+    ) -> None:
+        month_kwh = self._working_week_and_weekend_reads("2026-11")
+        month_kwh.update({"2026-11-11": "118.750", "2026-11-19": self._peak_kwh, "2026-11-24": "102.125", "2026-11-25": "118.750"})
+        submit_daily_reads(api_client, unique_site.mpan, month_kwh)
+        busiest_days = list_busiest_days(api_client, unique_site.mpan, "2026-11", 3)
+        # 118.750 on the 11th and the 25th (the earlier first on a tie), then 102.125 on the 24th
+        assert busiest_days == ["2026-11-11", "2026-11-25", "2026-11-24"], f"{unique_site.mpan} ranked {busiest_days} as its busiest November days"
 
     @classmethod
     def _working_week_and_weekend_reads(cls, consumption_month: str) -> dict[str, str]:

@@ -214,6 +214,14 @@ def list_month_consumption_days(api_client: ControlRoomClient, mpan_core: str, c
     return list_consumption_days(api_client, first_day.isoformat(), (last_day + timedelta(days=1)).isoformat(), mpan_core)
 
 
+def list_busiest_days(api_client: ControlRoomClient, mpan_core: str, consumption_month: str, day_count: int) -> list[str]:
+    """A site's busiest days of one month (YYYY-MM), busiest first. The API gives every kWh with exactly three decimals, so they rank as they read."""
+    month_days = list_month_consumption_days(api_client, mpan_core, consumption_month)
+    busiest_first = sorted(month_days, key=lambda consumption_day: consumption_day["kwh"], reverse=True)[:day_count]
+    logging.info(f"The {day_count} busiest days of {mpan_core} in {consumption_month}: {[(day['day'], day['kwh']) for day in busiest_first]}")
+    return [consumption_day["day"] for consumption_day in busiest_first]
+
+
 def get_consumption_summary(api_client: ControlRoomClient, mpan_core: str, consumption_month: str) -> dict[str, Any]:
     logging.info(f"Checking the consumption summary of {mpan_core} for {consumption_month}")
     summary_response = api_client.get_monthly_summary(mpan_core, consumption_month)
