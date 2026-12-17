@@ -504,3 +504,11 @@ def list_site_areas(api_client: ControlRoomClient, mpan_core: str) -> list[dict[
     list_areas_response = api_client.list_areas(mpan_core)
     assert list_areas_response.status_code == HTTPStatus.OK, f"Expected {HTTPStatus.OK}, got {list_areas_response.status_code} for {mpan_core}"
     return list_areas_response.data["items"]
+
+
+def find_site_area(api_client: ControlRoomClient, mpan_core: str, area_name: str) -> dict[str, Any]:
+    """The site's area with this name, ignoring case. Names need not be unique: where several match, the site goes by the oldest one."""
+    named_areas = [site_area for site_area in list_site_areas(api_client, mpan_core) if site_area["name"].casefold() == area_name.casefold()]
+    logging.info(f"{mpan_core} has {len(named_areas)} areas named {area_name}: {[named_area['id'] for named_area in named_areas]}")
+    # Ids go up as areas are added, so the lowest id is the oldest area.
+    return min(named_areas, key=lambda named_area: named_area["id"])

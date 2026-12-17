@@ -2,6 +2,27 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 48. An inverter house that went by a newer name (sites)
+
+`pytest -q` has one failing test: `test_api_a_site_is_known_by_its_oldest_area_when_a_newer_one_takes_the_same_name[SELL]`. A solar farm
+gets an `Inverter house` area, then four more areas, two of them `inverter house` and `INVERTER HOUSE`. The new `find_site_area` helper is
+asked for `Inverter House` and returns `area_10` (`inverter house`), where the test created `area_6` first. Run on its own
+(`pytest -k oldest_area`) it passes. The other site tests pass, and the one before it lists five areas, two of them sharing a name, in
+the right order. To make room for it, Ottringham Solar Farm (`1900987655606`, now on QA) has joined the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Sites), the contract (`list_areas_admin` and the `Area` schema in
+`resources/openapi/control_room_admin.json`: what does it promise about an `id`, and about the order of the list?), the docstring and the
+comment in `find_site_area`, and the `... has 3 areas named Inverter House` log line (which ids matched, and in what order did the API list
+them?) before you change anything. Then ask yourself: why does it pass on its own? Would it pass if it were the first test in the run to
+add an area? And would it on a QA environment whose ids were UUIDs?
+Done when: the suite is green, `make check` is clean, the failing test still creates the same six areas in the same order and expects the
+first `Inverter house`, `find_site_area` returns the oldest matching area however many areas the run made before it (in a scratch run, add
+nine, ninety and a hundred areas to another site first) and whether the duplicates are named before or after it A to Z, it matches names
+the way the list ignores case (try `Straße` and `STRASSE`), nothing under `helpers/` or `tests/` parses, slices or compares an area id to
+work out an order (the order comes from the contract, not from what today's ids happen to look like), a name the site has no area for
+fails at once and names the site and the area names it does have (not a `ValueError` from `min()`), the area-listing test next to it still
+passes, and you can say in one sentence why the helper picked `area_10` and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
