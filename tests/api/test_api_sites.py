@@ -1,6 +1,6 @@
 import pytest
 
-from helpers.api_test_helpers import add_site_tag, create_area, get_site, list_site_areas, update_site
+from helpers.api_test_helpers import add_site_tag, create_area, find_site_area, get_site, list_site_areas, update_site
 from resources.dependencies.control_room_fake import ControlRoomClient
 from resources.enums.site_enums import SiteType
 from resources.factories.area import AreaFactory
@@ -26,6 +26,18 @@ class TestApiSites:
         expected_area_ids = [area["id"] for area in sorted(created_areas, key=lambda area: area["name"].casefold())]
         listed_area_ids = [area["id"] for area in list_site_areas(api_client, unique_site.mpan)]
         assert listed_area_ids == expected_area_ids, f"{unique_site.mpan} listed its areas out of order"
+
+    @pytest.mark.parametrize("site_type", [SiteType.SELL], indirect=True)
+    def test_api_a_site_is_known_by_its_oldest_area_when_a_newer_one_takes_the_same_name(
+        self, api_client: ControlRoomClient, unique_site: SiteData
+    ) -> None:
+        inverter_house = create_area(api_client, unique_site.mpan, AreaFactory.build("Inverter house"))
+        for area_name in ["Substation", "Battery yard", "Welfare cabin", "inverter house", "INVERTER HOUSE"]:
+            create_area(api_client, unique_site.mpan, AreaFactory.build(area_name))
+        found_area = find_site_area(api_client, unique_site.mpan, "Inverter House")
+        assert found_area["id"] == inverter_house["id"], (
+            f"{unique_site.mpan} went by {found_area['id']} ({found_area['name']}), not its first Inverter house {inverter_house['id']}"
+        )
 
     @pytest.mark.parametrize("site_type", [SiteType.BUY], indirect=True)
     def test_api_two_people_tagging_a_site_at_once_keep_both_tags(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
