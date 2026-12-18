@@ -2,6 +2,26 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 49. A rollout that ran out of pages and started again (meters)
+
+`pytest -q` has one failing test: `test_api_a_ten_meter_rollout_is_counted_by_meter_type`. A site registers ten meters, six SMART and four
+AMR, and the new `count_site_meters_by_type` helper is asked how many of each it has. Every registration answers 201, then the count fails
+with `401 token expired after 25 requests; log in again`. The meter-listing test next to it registers seven meters and lists all seven in
+order across two pages. The test has a site of its own: Kippax Waterworks (`1300555178083`, now on QA) has joined the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Everywhere, Meters), the contract (`list_meters_admin` and `MeterPage` in
+`resources/openapi/control_room_admin.json`: what tells you a page is the last one?), the docstring and the comment in
+`count_site_meters_by_type`, and the `GET /sites/.../meters` log lines (how many pages does a site with ten meters have, which page did the
+helper ask for after the second one, and what did the second one's `next_cursor` say?) before you change anything. The 401 tells you the
+token ran out, not why. Then ask yourself: why does the seven-meter test pass? Would the helper have worked for nine meters? For five?
+Done when: the suite is green, `make check` is clean, the failing test still registers the same ten meters and expects six SMART and four
+AMR, `count_site_meters_by_type` gives the right count for a site with 0, 1, 4, 5, 6, 10, 11 and 15 meters (try them in a scratch run, and
+a site with only AMR meters), it reads each page exactly once (count the `GET .../meters` lines: one for an empty site, three for fifteen
+meters), it knows it has reached the end from what the API says and not from a page size it worked out or was told (no page size is left
+under `helpers/` or `resources/constants/` that nothing uses), every test in `test_api_meters.py` still fits in one token, nothing retries a
+401, logs in again or hands out a second token, and you can say in one sentence why the token ran out on ten meters but not on seven and
+where the bug lives (test, helper, constant or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
