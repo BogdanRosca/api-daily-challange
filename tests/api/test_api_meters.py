@@ -3,8 +3,9 @@ from http import HTTPStatus
 
 import pytest
 
-from helpers.api_test_helpers import get_meter_usage_kwh, list_site_meters, register_meter, submit_meter_reading
+from helpers.api_test_helpers import count_site_meters_by_type, get_meter_usage_kwh, list_site_meters, register_meter, submit_meter_reading
 from resources.dependencies.control_room_fake import ApiError, ControlRoomClient
+from resources.enums.meter_enums import MeterType
 from resources.factories.meter import MeterFactory
 from resources.utils.test_data_manager import SiteData
 
@@ -44,3 +45,23 @@ class TestApiMeters:
         for read_at, register_kwh in weekly_registers.items():
             submit_meter_reading(api_client, meter["id"], read_at, register_kwh)
         assert get_meter_usage_kwh(api_client, meter["id"]) == Decimal("118.500"), f"{meter['id']} did not record 118.500 kWh in November"
+
+    def test_api_a_ten_meter_rollout_is_counted_by_meter_type(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        rollout_meter_types = [
+            MeterType.SMART,
+            MeterType.SMART,
+            MeterType.AMR,
+            MeterType.SMART,
+            MeterType.AMR,
+            MeterType.SMART,
+            MeterType.SMART,
+            MeterType.AMR,
+            MeterType.SMART,
+            MeterType.AMR,
+        ]
+        for meter_type in rollout_meter_types:
+            register_meter(api_client, unique_site.mpan, MeterFactory.build(meter_type))
+        # five buildings, two meters each: six SMART and four AMR
+        assert count_site_meters_by_type(api_client, unique_site.mpan) == {MeterType.SMART: 6, MeterType.AMR: 4}, (
+            f"{unique_site.mpan} did not count its ten meters as six SMART and four AMR"
+        )

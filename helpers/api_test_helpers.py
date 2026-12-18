@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import collections
 import logging
 import uuid
 from datetime import date, datetime, timedelta
@@ -13,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 from tenacity import Retrying, retry, retry_if_exception, retry_if_exception_type, stop_after_delay, wait_exponential, wait_fixed
 
+from resources.constants.pagination import METERS_PAGE_SIZE
 from resources.constants.timeouts import (
     BILL_MONTH_BACKOFF,
     BILL_MONTH_TIMEOUT,
@@ -31,6 +33,7 @@ from resources.dependencies.control_room_fake import ApiError, ControlRoomClient
 from resources.enums.contact_enums import ContactRole
 from resources.enums.contract_enums import ContractType, OverlapPolicy
 from resources.enums.forecast_enums import UploadStatus
+from resources.enums.meter_enums import MeterType
 from resources.enums.tender_enums import TenderStatus
 from resources.factories.contract import ContractFactory
 
@@ -159,6 +162,22 @@ def list_site_meters(api_client: ControlRoomClient, mpan_core: str) -> list[dict
         next_cursor = meters_page_response.data["next_cursor"]
         if next_cursor is None:
             return site_meters
+
+
+def count_site_meters_by_type(api_client: ControlRoomClient, mpan_core: str) -> dict[MeterType, int]:
+    """How many meters of each type a site has, counted a page at a time so a big site's meters are never all held at once."""
+    logging.info(f"Counting the meters of {mpan_core} by type")
+    meter_counts: collections.Counter[MeterType] = collections.Counter()
+    next_cursor: str | None = None
+    while True:
+        meters_page_response = api_client.list_meters(mpan_core, cursor=next_cursor)
+        assert meters_page_response.status_code == HTTPStatus.OK, f"Expected {HTTPStatus.OK}, got {meters_page_response.status_code} for {mpan_core}"
+        meters_page = meters_page_response.data["items"]
+        meter_counts.update(MeterType(site_meter["meter_type"]) for site_meter in meters_page)
+        # A page that isn't full is the last one, so there is no need to wait for a cursor that says so.
+        if len(meters_page) < METERS_PAGE_SIZE:
+            return dict(meter_counts)
+        next_cursor = meters_page_response.data["next_cursor"]
 
 
 def submit_meter_reading(api_client: ControlRoomClient, meter_id: str, read_at: str, register_kwh: str) -> dict[str, Any]:
