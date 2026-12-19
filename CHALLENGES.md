@@ -2,6 +2,28 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 50. A February that was never billed (invoices)
+
+`pytest -q` has one failing test: `test_api_a_six_month_contract_is_billed_for_every_kwh_read_during_it`. A six-month contract runs
+from 31 January to 30 July 2027, the site sends a read for every one of its 181 days, and the new `bill_contract` helper bills each month
+the contract has a day in at that month's summary total. Every invoice answers 201, but there are six of them, not seven: February 2027
+was never billed, and nothing failed along the way. The new test next to it, `test_api_a_quarter_long_contract_is_billed_once_for_each_month_it_covers`,
+bills a September-to-November contract the same way and passes. Nothing in billing, the summaries or the contract is wrong. The two new tests
+need two more sites: Altofts Soapworks (`1300555331198`) and Wrenthorpe Pottery (`1300555342206`), both BUY, are now on QA and in the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Supply contracts, Consumption, Invoices), the docstrings and the comment in
+`_contract_billing_months` and `bill_contract`, and the `consumption-summary` and `POST .../invoices` log lines of the failing test (which
+months did the helper ask about, and on which day of the month was it each time it moved on?) before you change anything. Then ask yourself:
+why does the quarter-long contract pass? Would a contract from 15 January to 14 July have been billed for every month it covers? One from
+1 January to 31 December?
+Done when: the suite is green, `make check` is clean, the failing test still bills the same contract from the same 181 reads and expects the
+same seven amounts, worked out from the reads and the rate (not from the summaries or the invoices under test), `bill_contract` bills every
+month a contract has a day in exactly once, in order, for a contract that starts on the 1st, the 15th, the 28th, 29th, 30th and 31st of a
+month, for one that lies inside a single month, one that crosses a year end, one that covers February 2028 (a leap year) and one that runs for
+three years (work the months out in a scratch run and compare them with a list you wrote by hand), no month is worked out by adding a number
+of days, every test in `test_api_invoices.py` still fits in one token (count the requests in the log: 25 is the limit), and you can say in
+one sentence why February went unbilled and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
