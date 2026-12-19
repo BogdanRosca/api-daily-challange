@@ -247,6 +247,28 @@ def _send_invoice(api_client: ControlRoomClient, mpan_core: str, idempotency_key
     return invoice_response.data
 
 
+def _contract_billing_months(supply_contract: dict[str, Any]) -> list[str]:
+    """Every calendar month (YYYY-MM) a contract has a day in, from the month of its start_date to the month of its end_date."""
+    billing_months: list[str] = []
+    month_day = date.fromisoformat(supply_contract["start_date"])
+    last_day = date.fromisoformat(supply_contract["end_date"])
+    while month_day <= last_day:
+        billing_months.append(f"{month_day:%Y-%m}")
+        # a whole month on: as many days as the month we are in has, so a short or a leap February is stepped over exactly
+        month_day += timedelta(days=calendar.monthrange(month_day.year, month_day.month)[1])
+    return billing_months
+
+
+def bill_contract(api_client: ControlRoomClient, mpan_core: str, supply_contract: dict[str, Any], unit_rate: str) -> list[dict[str, Any]]:
+    """Bills every month a contract has a day in, each at the kWh the site read in it, and returns the invoices, oldest month first."""
+    logging.info(f"Billing contract {supply_contract['id']} on {mpan_core}: {supply_contract['start_date']} to {supply_contract['end_date']}")
+    contract_invoices: list[dict[str, Any]] = []
+    for billing_month in _contract_billing_months(supply_contract):
+        month_summary = get_consumption_summary(api_client, mpan_core, billing_month)
+        contract_invoices.append(bill_month(api_client, mpan_core, billing_month, month_summary["total_kwh"], unit_rate))
+    return contract_invoices
+
+
 def list_site_invoices(api_client: ControlRoomClient, mpan_core: str) -> list[dict[str, Any]]:
     """Every invoice of a site, oldest billing month first."""
     logging.info(f"Checking the invoices of {mpan_core}")
