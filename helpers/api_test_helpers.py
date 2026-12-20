@@ -87,6 +87,23 @@ def hand_over_primary_contact(api_client: ControlRoomClient, mpan_core: str, new
     return new_primary
 
 
+def change_billing_contact(api_client: ControlRoomClient, mpan_core: str, new_billing_payload: dict[str, Any]) -> dict[str, Any]:
+    """Gives a site a new BILLING contact and removes the one it replaces. The new one goes in first, so invoices always have somewhere to go."""
+    new_billing_contact = create_contact(api_client, mpan_core, new_billing_payload)
+    _remove_superseded_contacts(api_client, mpan_core, ContactRole.BILLING)
+    return new_billing_contact
+
+
+def _remove_superseded_contacts(api_client: ControlRoomClient, mpan_core: str, role: ContactRole) -> None:
+    """Keeps a site's newest contact in a role and deletes the others. The list comes back in any order, but ids are handed out in sequence."""
+    role_contacts = list_site_contacts(api_client, mpan_core, role)
+    newest_contact = max(role_contacts, key=lambda role_contact: role_contact["id"])
+    for superseded_contact in role_contacts:
+        if superseded_contact["id"] != newest_contact["id"]:
+            logging.info(f"Replacing {role} contact {superseded_contact['id']} on {mpan_core} with {newest_contact['id']}")
+            delete_contact(api_client, superseded_contact["id"])
+
+
 def create_alert_rule(api_client: ControlRoomClient, mpan_core: str, alert_rule_payload: dict[str, Any]) -> dict[str, Any]:
     logging.info(f"Adding alert rule {alert_rule_payload['name']} to {mpan_core}")
     create_rule_response = api_client.create_alert_rule(mpan_core, alert_rule_payload)
