@@ -2,6 +2,28 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 51. A billing contact who was replaced by the one before (contacts)
+
+`pytest -q` has one failing test: `test_api_a_billing_contact_changed_five_times_leaves_only_the_latest`. A site with a PRIMARY, a
+three-person OPERATIONS rota and a BILLING contact has its billing contact changed five times with the new `change_billing_contact`
+helper. Every POST answers 201 and every DELETE 204, yet the site ends up with the fourth billing contact, not the fifth. The new test next
+to it, `test_api_a_billing_contact_change_leaves_the_sites_other_contacts_as_they_were`, changes its billing contact once and passes. Each
+new test has a site of its own: Crofton Tannery (`1300555353214`) and Walton Ropery (`1300555364222`), both BUY and now on QA, have joined
+the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Everywhere, Site contacts), the contract (`list_contacts_admin` and the
+`contact_id` example in `resources/openapi/control_room_admin.json`), the docstring of `_remove_superseded_contacts`, and the
+`POST .../contacts` and `Replacing BILLING contact ... with ...` log lines (which id did each change create, and which one did the helper
+decide was newest?) before you change anything. Then ask yourself: why did the first four changes work? Would the one-change test still
+pass if it ran first in the file, or after ninety other contacts had been made?
+Done when: the suite is green, `make check` is clean, the failing test still makes five changes and expects the same contacts, each change
+leaves exactly the contact it just created as the site's BILLING contact whatever ids the API hands out (in a scratch run, make contacts on
+another site until the ids pass `contact_99`, then change a billing contact across `contact_99` to `contact_100`), a site that had no
+BILLING contact gets its first one and loses nothing, a site left with two BILLING contacts by some earlier mistake ends a change with only
+the new one, nothing under `helpers/` or `tests/` sorts, compares or parses contact ids (an id is opaque: it only names one contact), every
+test in `test_api_contacts.py` still fits in one token (count the requests in the log: 25 is the limit), and you can say in one sentence
+why only the fifth change went wrong and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
