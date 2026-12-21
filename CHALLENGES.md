@@ -2,6 +2,29 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 52. A summer renewal that starts at one in the morning (contracts)
+
+`pytest -q` has one failing test: `test_api_a_summer_renewal_supplies_the_site_from_the_first_half_hour_of_its_first_day[SELL]`. A contract
+for January to June 2027 is renewed for six months with `renew_contract`, and the stored dates are right: `2027-01-01` to `2027-06-30`, then
+`2027-07-01` to `2027-12-31`, back to back with no 409. The new `get_contract_in_force` helper then asks which contract supplies the site in
+three settlement half-hours on the UK clock: 23:30 on 30 June finds the old contract, and 00:00 on 1 July finds no contract at all. The other
+contract tests pass, and two of them cross a clock change. The test has a site of its own: Paull Solar Farm (`1900987655285`, a SELL site,
+now on QA) has joined the pool.
+
+Find out why and fix it at the root. Read the fake's docstring (Supply contracts), the contract (`ContractCreateRequest` and `Contract` in
+`resources/openapi/control_room_admin.json`: what is `start_date` worked out from?), the docstring of `ContractFactory`
+(`resources/factories/contract.py`) and the assertion message (put each contract's `start_at` and `end_at` on the UK clock: when does each one
+begin and end supplying the site?) before you change anything. Then ask yourself: why are the stored dates right when the instants are not?
+Why does no winter contract show this? And who supplies the site at 23:59:30 on 30 June?
+Done when: the suite is green, `make check` is clean, the failing test still makes the same contract and renewal, checks the same three
+half-hours and expects the same contracts, `get_contract_in_force` still asks for exactly one contract at the moment it is given (no tolerance,
+no rounding a moment to the hour or the day), every contract `ContractFactory` builds supplies its site from the first moment of its first UK
+day to the last moment of its last UK day (in a scratch run, ask `get_contract_in_force` about 00:00 on the first day and 23:59:59.5 on the last
+day for a contract in winter, in summer, starting and ending on each clock-change day (`2027-03-28`, `2027-10-31`), ending on 31 December and
+on 29 February 2028), every contract test still stores the same UK dates, a renewal still starts on the UK day after the expiring contract
+ends with no 409, and you can say in one sentence why only the summer renewal had a gap and where the bug lives (test, helper, fixture or
+factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
