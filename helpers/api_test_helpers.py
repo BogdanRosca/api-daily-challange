@@ -345,6 +345,22 @@ def list_site_contracts(api_client: ControlRoomClient, mpan_core: str, contract_
         contracts_page_response = api_client.list_contracts(mpan_core, contract_type=contract_type, cursor=next_cursor)
 
 
+def get_contract_in_force(api_client: ControlRoomClient, mpan_core: str, supply_moment: datetime) -> dict[str, Any]:
+    """The one contract supplying a site at a moment: the one whose start_at is at or before it and whose end_at is at or after it."""
+    logging.info(f"Checking which contract supplies {mpan_core} at {supply_moment.isoformat()}")
+    site_contracts = list_site_contracts(api_client, mpan_core)
+    contracts_in_force = [
+        site_contract
+        for site_contract in site_contracts
+        if datetime.fromisoformat(site_contract["start_at"]) <= supply_moment <= datetime.fromisoformat(site_contract["end_at"])
+    ]
+    assert len(contracts_in_force) == 1, (
+        f"Expected exactly one contract supplying {mpan_core} at {supply_moment.isoformat()}, found {len(contracts_in_force)} among "
+        f"{[(site_contract['id'], site_contract['start_at'], site_contract['end_at']) for site_contract in site_contracts]}"
+    )
+    return contracts_in_force[0]
+
+
 def _same_day_months_later(start_day: date, months: int) -> date:
     """The same day of the month a number of months on, or that month's last day if it is shorter."""
     month_index = start_day.month - 1 + months

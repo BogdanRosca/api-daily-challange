@@ -1,8 +1,9 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from helpers.api_test_helpers import create_contract, list_site_contracts, renew_contract
+from helpers.api_test_helpers import create_contract, get_contract_in_force, list_site_contracts, renew_contract
 from resources.dependencies.control_room_fake import ApiError, ControlRoomClient
 from resources.enums.contract_enums import ContractType
 from resources.enums.site_enums import SiteType
@@ -15,6 +16,7 @@ from resources.utils.test_data_manager import SiteData
 @pytest.mark.parametrize("site_type", [SiteType.SELL], indirect=True)
 class TestApiContracts:
     _renewal_months = 6
+    _london = ZoneInfo("Europe/London")
 
     @pytest.mark.usefixtures("overlaps_allowed")
     def test_api_overlapping_contracts_are_both_stored_when_overlaps_are_allowed(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
@@ -65,3 +67,21 @@ class TestApiContracts:
         stored_dates = [(site_contract["start_date"], site_contract["end_date"]) for site_contract in site_contracts]
         expected_dates = [("2026-06-01", "2026-11-30"), ("2026-12-01", "2027-05-31"), ("2027-06-01", "2027-11-30")]
         assert stored_dates == expected_dates, f"{unique_site.mpan} did not keep its contract and both renewals back to back"
+
+    def test_api_a_summer_renewal_supplies_the_site_from_the_first_half_hour_of_its_first_day(
+        self, api_client: ControlRoomClient, unique_site: SiteData
+    ) -> None:
+        first_contract = create_contract(api_client, unique_site.mpan, ContractFactory.build("2027-01-01", "2027-06-30"))
+        summer_renewal = renew_contract(api_client, unique_site.mpan, first_contract, self._renewal_months)
+        # the last settlement half-hour of the old contract and the first two of the renewal, on the UK clock (BST)
+        switch_over_half_hours = [
+            datetime(2027, 6, 30, 23, 30, tzinfo=self._london),
+            datetime(2027, 7, 1, 0, 0, tzinfo=self._london),
+            datetime(2027, 7, 1, 0, 30, tzinfo=self._london),
+        ]
+        supplying_contract_ids = [
+            get_contract_in_force(api_client, unique_site.mpan, half_hour_start)["id"] for half_hour_start in switch_over_half_hours
+        ]
+        assert supplying_contract_ids == [first_contract["id"], summer_renewal["id"], summer_renewal["id"]], (
+            f"{unique_site.mpan} was not supplied by its old contract to the end of 30 June and by the renewal from the start of 1 July"
+        )
