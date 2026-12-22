@@ -2,6 +2,28 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 53. An outage that takes too much from one night and too little from the next (forecasts)
+
+`pytest -q` has one failing test: `test_api_a_forecast_around_an_overnight_outage_plans_no_kwh_while_the_site_is_off`. A site is switched off
+from 22:00 on 12 January 2027 to 02:00 on the 13th, and the new `ForecastFactory.build_with_outage` builds its two-day forecast with 0 kWh
+while it is off. The upload is PROCESSED with all 96 rows, but the 12th comes back as `94.600` kWh where the test worked out `99.000`, and
+the 13th as `117.000` where it worked out `116.600`. The other three forecast tests pass. Nothing in the upload, the processing or the stored
+totals is wrong. To make room for the new test, Outwood Bakery (`1300555420099`, now on QA) has joined the pool.
+This branch starts from `main`, without the challenges that are still open (32 to 52), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the fake's docstring (Forecast uploads), the contract (`ForecastUploadRequest` in
+`resources/openapi/control_room_admin.json`: how are a day's periods numbered?) and `ForecastFactory` (`resources/factories/forecast.py`),
+then look at the file the test sends (put a breakpoint before `upload_forecast`: which periods of each day carry `0.000`, how many are there
+in all, and what time on the clock does each one start?) before you change anything. Then ask yourself: why is one day too light and the
+other too heavy? And which outages would come out with the right number of dark half-hours and still be wrong?
+Done when: the suite is green, `make check` is clean, the failing test still has the same outage on the same two days and expects the same
+hand-worked `99.000` and `116.600`, `build_with_outage` still takes the outage as it happens on the clock (no caller shifts a time to make
+the numbers fit), exactly the half-hours from the start of an outage up to, but not including, its end carry `0.000` and every other line is
+the one `build` writes (in a scratch run, list the dark periods for an outage from 00:00 to 00:30, from 23:30 to 00:00 the next day, for a
+whole day, from 09:00 to 12:00, and over the night of 31 December), an outage on a day the file doesn't cover changes nothing, the other
+three forecast tests still expect the totals they do today, every `ForecastFactory` call still gives a fresh payload, and you can say in one
+sentence why the 12th was light and the 13th heavy and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
