@@ -5,6 +5,7 @@ from __future__ import annotations
 import calendar
 import logging
 import uuid
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from http import HTTPStatus
@@ -33,6 +34,7 @@ from resources.enums.contract_enums import ContractType, OverlapPolicy
 from resources.enums.forecast_enums import UploadStatus
 from resources.enums.tender_enums import TenderStatus
 from resources.factories.contract import ContractFactory
+from resources.factories.hedge import HedgeFactory
 
 
 def create_contact(api_client: ControlRoomClient, mpan_core: str, contact_payload: dict[str, Any]) -> dict[str, Any]:
@@ -451,6 +453,14 @@ def upload_hedge(api_client: ControlRoomClient, hedge_csv: str) -> dict[str, Any
         f"Expected {HTTPStatus.CREATED}, got {upload_hedge_response.status_code} for {delivery_date}"
     )
     return upload_hedge_response.data
+
+
+def hedge_block_trade(api_client: ControlRoomClient, delivery_days: Iterable[str], period_volume_mwh: str) -> list[dict[str, Any]]:
+    """Hedges a block trade: the same MWh in every settlement period of every delivery day. Returns the hedges in the order of the days."""
+    first_delivery_day = next(iter(delivery_days), None)
+    assert first_delivery_day is not None, "A block trade needs at least one delivery day"
+    logging.info(f"Hedging a block of {period_volume_mwh} MWh a settlement period from {first_delivery_day}")
+    return [upload_hedge(api_client, HedgeFactory.build(delivery_day, period_volume_mwh)) for delivery_day in delivery_days]
 
 
 class _TenderNotPriced(Exception):

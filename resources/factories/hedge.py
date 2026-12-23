@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from collections.abc import Iterator
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 
@@ -11,6 +12,7 @@ class HedgeFactory:
 
     _MARCH = 3
     _OCTOBER = 10
+    _SATURDAY = 5
     _SUNDAY = 6
     _periods_per_day = 48
     _header = "delivery_date,settlement_period,volume_mwh"
@@ -30,6 +32,15 @@ class HedgeFactory:
             f"{(base_period_kwh + (1 if period_index < leftover_kwh else 0)) * cls._volume_step_mwh}" for period_index in range(period_count)
         ]
         return cls._build_csv(delivery_date, period_volumes_mwh)
+
+    @classmethod
+    def working_days(cls, first_day: str, last_day: str) -> Iterator[str]:
+        """The delivery days of a working-days block: Monday to Friday, from first_day to last_day, both included."""
+        delivery_day = date.fromisoformat(first_day)
+        while delivery_day <= date.fromisoformat(last_day):
+            if delivery_day.weekday() < cls._SATURDAY:
+                yield delivery_day.isoformat()
+            delivery_day += timedelta(days=1)
 
     @classmethod
     def _build_csv(cls, delivery_date: str, period_volumes_mwh: list[str]) -> str:

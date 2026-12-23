@@ -2,6 +2,25 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 54. A fortnight's block that starts on a Tuesday (hedges)
+
+`pytest -q` has one failing test: `test_api_a_working_days_block_trade_hedges_every_working_day_of_the_fortnight`. A block trade buys 0.250 MWh
+in every half-hour of every working day from Monday 4 to Sunday 17 January 2027, and the new `hedge_block_trade` helper uploads one hedge per
+day. Every `POST /hedges` answers 201, but nine hedges come back, not ten: Monday 4 January was never hedged. The new test next to it,
+`test_api_a_block_trade_over_the_clock_change_weekend_hedges_each_of_its_days`, hedges a three-day block with the same helper and passes, and
+so do the older hedge tests. Hedges don't need a site, so the pool hasn't changed.
+This branch starts from `main`, without the challenges that are still open (32 to 53), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the docstrings of `hedge_block_trade` and `HedgeFactory.working_days`, then the `Hedging a block ...`
+and `POST /hedges` log lines (which day does the helper say the block starts on, and which day is the first one it sends?) before you change
+anything. Then ask yourself: what is different about the days the two tests pass in? And what does the helper's signature promise its callers?
+Done when: the suite is green, `make check` is clean, the failing test still passes `working_days("2027-01-04", "2027-01-17")` straight to the
+helper and expects the same ten hand-written days, `working_days` is unchanged (Monday was in it all along) and so is the signature of
+`hedge_block_trade`, any iterable of days is hedged once per day and in order (in a scratch run try a list, a tuple, `iter([...])`, a
+generator expression, a dict's keys and a one-day block, and count the `POST /hedges` lines), a block with no days still fails before
+anything is uploaded and says why, whichever kind of iterable is empty (`working_days("2027-01-09", "2027-01-10")` is a weekend), and you can
+say in one sentence why only this block lost a day and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
