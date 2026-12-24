@@ -2,7 +2,7 @@ from http import HTTPStatus
 
 import pytest
 
-from helpers.api_test_helpers import get_priced_tender, get_site, request_tender, wait_for_priced_tender
+from helpers.api_test_helpers import get_priced_tender, get_site, price_portfolio, request_tender, wait_for_priced_tender
 from resources.dependencies.control_room_fake import ApiError, ControlRoomClient
 from resources.enums.site_enums import SiteStatus, SiteType
 from resources.enums.tender_enums import TenderStatus
@@ -57,3 +57,23 @@ class TestApiTenders:
         priced_tender = wait_for_priced_tender(api_client, pending_tender["id"])
         reread_rates = [api_client.get_tender(pending_tender["id"]).data["unit_rate_pence_per_kwh"] for _ in range(6)]
         assert reread_rates == [priced_tender["unit_rate_pence_per_kwh"]] * 6, f"{pending_tender['id']} changed its rate after it was priced"
+
+    def test_api_a_portfolio_priced_for_one_length_quotes_each_site_at_its_own_rate(
+        self, api_client: ControlRoomClient, data_manager: DataManager
+    ) -> None:
+        buy_mpan = data_manager.get_next_available_site(site_type=SiteType.BUY).mpan
+        sell_mpan = data_manager.get_next_available_site(site_type=SiteType.SELL).mpan
+        tenders_by_length = price_portfolio(api_client, [buy_mpan, sell_mpan], [24])
+        quoted_rates = {mpan_core: priced_tender["unit_rate_pence_per_kwh"] for mpan_core, priced_tender in tenders_by_length[24].items()}
+        assert quoted_rates == {buy_mpan: self._buy_rate_pence_per_kwh, sell_mpan: self._sell_rate_pence_per_kwh}, f"Quoted {quoted_rates}"
+
+    def test_api_a_portfolio_priced_for_two_lengths_quotes_each_site_for_both(self, api_client: ControlRoomClient, data_manager: DataManager) -> None:
+        buy_mpan = data_manager.get_next_available_site(site_type=SiteType.BUY).mpan
+        sell_mpan = data_manager.get_next_available_site(site_type=SiteType.SELL).mpan
+        tenders_by_length = price_portfolio(api_client, [buy_mpan, sell_mpan], [12, 36])
+        quoted_months = {
+            contract_months: {mpan_core: priced_tender["contract_months"] for mpan_core, priced_tender in site_tenders.items()}
+            for contract_months, site_tenders in tenders_by_length.items()
+        }
+        expected_months = {12: {buy_mpan: 12, sell_mpan: 12}, 36: {buy_mpan: 36, sell_mpan: 36}}
+        assert quoted_months == expected_months, f"The portfolio's tenders run for {quoted_months} months"

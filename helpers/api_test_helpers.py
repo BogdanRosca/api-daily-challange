@@ -5,6 +5,7 @@ from __future__ import annotations
 import calendar
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from http import HTTPStatus
@@ -488,6 +489,19 @@ def get_priced_tender(api_client: ControlRoomClient, mpan_core: str, contract_mo
     """Prices a contract length for a site: asks for one tender, then waits for that tender to be PRICED."""
     pending_tender = request_tender(api_client, mpan_core, contract_months)
     return wait_for_priced_tender(api_client, pending_tender["id"])
+
+
+def price_portfolio(
+    api_client: ControlRoomClient, mpan_cores: Sequence[str], contract_lengths: Sequence[int]
+) -> dict[int, dict[str, dict[str, Any]]]:
+    """Prices every contract length for every site of a portfolio. Returns the priced tenders by contract length, then by site."""
+    tenders_by_length: dict[int, dict[str, dict[str, Any]]] = dict.fromkeys(contract_lengths, {})
+    for contract_months in contract_lengths:
+        for mpan_core in mpan_cores:
+            priced_tender = get_priced_tender(api_client, mpan_core, contract_months)
+            logging.info(f"Filing {priced_tender['id']} under {contract_months} months for {mpan_core}")
+            tenders_by_length[contract_months][mpan_core] = priced_tender
+    return tenders_by_length
 
 
 def create_area(api_client: ControlRoomClient, mpan_core: str, area_payload: dict[str, Any]) -> dict[str, Any]:

@@ -2,6 +2,27 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 55. A one-year quote that runs for three (tenders)
+
+`pytest -q` has one failing test: `test_api_a_portfolio_priced_for_two_lengths_quotes_each_site_for_both`. A portfolio of one BUY and one
+SELL site is priced for 12 and 36 months with the new `price_portfolio` helper. All four tenders are requested, answered 201 and PRICED, but
+both sites' 12-month quotes come back as 36-month tenders. The new test next to it,
+`test_api_a_portfolio_priced_for_one_length_quotes_each_site_at_its_own_rate`, prices a portfolio with the same helper and passes, and so do
+the other tender tests. Nothing in pricing is wrong. To make room for the new tests, Horbury Mills (`1300555431107`), Lofthouse Brewery
+(`1300555442115`), Skeffling Solar Farm (`1900987655713`) and Welwick Wind Farm (`1900987655820`), now on QA, have joined the pool.
+This branch starts from `main`, without the challenges that are still open (32 to 54), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the fake's docstring (Tenders), the docstring of `price_portfolio` and the `Filing ...` log lines of
+the failing test (which tender was filed under which length, and is that what the test got back?) before you change anything. Then put a
+breakpoint after the first length is done and look at the whole of `tenders_by_length`. Ask yourself: what does it already hold under 36? And
+why do neither the one-length test nor pyright notice?
+Done when: the suite is green, `make check` is clean, the failing test still prices the same two lengths for its own BUY and SELL site and
+expects the same months, `price_portfolio` keeps its signature and the shape of what it returns, each site is asked for exactly one tender per
+length (count the `POST .../tenders` lines), every length holds only its own tenders (in a scratch run, try `[36, 12]` and three lengths for
+one site), removing a site from one length's quotes leaves the other lengths as they were, a portfolio with no sites gives each length its own
+empty quotes, every test in `test_api_tenders.py` still fits in one token (25 requests), and you can say in one sentence why the 12-month
+quotes turned into 36-month ones and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
