@@ -5,6 +5,8 @@ from __future__ import annotations
 import calendar
 import logging
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from http import HTTPStatus
@@ -102,6 +104,14 @@ def delete_alert_rule(api_client: ControlRoomClient, rule_id: str) -> None:
     assert delete_rule_response.status_code == HTTPStatus.NO_CONTENT, (
         f"Expected {HTTPStatus.NO_CONTENT}, got {delete_rule_response.status_code} for {rule_id}"
     )
+
+
+@contextmanager
+def temporary_alert_rule(api_client: ControlRoomClient, mpan_core: str, alert_rule_payload: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Watches a site with an alert rule for as long as the with block lasts: adds the rule on the way in, deletes it on the way out."""
+    temporary_rule = create_alert_rule(api_client, mpan_core, alert_rule_payload)
+    yield temporary_rule
+    delete_alert_rule(api_client, temporary_rule["id"])
 
 
 def _too_many_requests(raised_exception: BaseException) -> bool:

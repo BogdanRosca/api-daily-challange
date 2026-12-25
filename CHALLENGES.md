@@ -2,6 +2,27 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 56. A cold snap that never ended (alerts)
+
+`pytest -q` has one failing test: `test_api_a_watch_cut_short_by_a_refused_reading_stops_alerting`. A site is watched through a cold snap by
+an SMS rule above 60 kWh that the new `temporary_alert_rule` helper should keep only as long as its `with` block lasts. The second reading
+is refused with a 422, as it should be, and the block ends there. But the next day's reading, sent after the block, still alerts. The new
+test next to it, `test_api_a_temporary_alert_rule_alerts_only_while_the_watch_lasts`, uses the same helper and passes, and so do the other
+alert tests. Nothing in the alert engine is wrong. To make room for the new tests, Thornhill Ironworks (`1300555453123`) and Flockton
+Joinery (`1300555464131`), now on QA, have joined the pool.
+This branch starts from `main`, without the challenges that are still open (32 to 55), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the fake's docstring (Alerts), AGENTS.md (Fixtures), the docstring of `temporary_alert_rule`, and
+the `POST` and `DELETE` log lines of both new tests (which rule was added in each, and when was it deleted?) before you change anything.
+Then put a breakpoint on the line after the helper's `yield` and run both tests: which one stops there? Ask yourself: the `alert_rule`
+fixture in `tests/conftest.py` has the same shape, so why is its rule deleted even when its test fails?
+Done when: the suite is green, `make check` is clean, the failing test still sends the same three readings and expects the same 422 and the
+same single alert, the rule is deleted exactly once however the block ends (in a scratch run, try a block that finishes, one that raises an
+`ApiError`, one that fails an `assert` and one that returns early), the error that ended the block still reaches the test and is not
+swallowed, a rule that could not be created (a threshold of `"60,5"`) fails with its own 422 and sends no `DELETE`, the fix is in one place
+and no test cleans up after the helper, and you can say in one sentence why the rule outlived the cold snap and where the bug lives (test,
+helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by

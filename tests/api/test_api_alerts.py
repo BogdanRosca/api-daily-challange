@@ -1,9 +1,10 @@
+from http import HTTPStatus
 from typing import Any
 
 import pytest
 
-from helpers.api_test_helpers import create_alert_rule, delete_alert_rule, evaluate_day, list_site_alerts
-from resources.dependencies.control_room_fake import ControlRoomClient
+from helpers.api_test_helpers import create_alert_rule, delete_alert_rule, evaluate_day, list_site_alerts, temporary_alert_rule
+from resources.dependencies.control_room_fake import ApiError, ControlRoomClient
 from resources.enums.alert_enums import AlertChannel
 from resources.factories.alert_rule import AlertRuleFactory
 from resources.utils.test_data_manager import SiteData
@@ -70,3 +71,23 @@ class TestApiAlerts:
             ("2026-11-26", AlertChannel.SMS),
         ]
         assert alerted == expected_alerts, f"Rules {email_rule['id']} (EMAIL) and {sms_rule['id']} (SMS) alerted on the wrong days"
+
+    def test_api_a_temporary_alert_rule_alerts_only_while_the_watch_lasts(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        cold_snap_payload = AlertRuleFactory.build(threshold_kwh="60.000", channel=AlertChannel.SMS)
+        with temporary_alert_rule(api_client, unique_site.mpan, cold_snap_payload):
+            evaluate_day(api_client, unique_site.mpan, "2027-01-04", "64.250")
+            evaluate_day(api_client, unique_site.mpan, "2027-01-05", "60.000")
+        triggered_after_watch = evaluate_day(api_client, unique_site.mpan, "2027-01-06", "71.500")
+        alerted_days = [site_alert["day"] for site_alert in list_site_alerts(api_client, unique_site.mpan)]
+        assert (triggered_after_watch, alerted_days) == ([], ["2027-01-04"]), f"The cold snap rule on {unique_site.mpan} alerted on {alerted_days}"
+
+    def test_api_a_watch_cut_short_by_a_refused_reading_stops_alerting(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        cold_snap_payload = AlertRuleFactory.build(threshold_kwh="60.000", channel=AlertChannel.SMS)
+        with pytest.raises(ApiError) as refused_reading, temporary_alert_rule(api_client, unique_site.mpan, cold_snap_payload):
+            evaluate_day(api_client, unique_site.mpan, "2027-01-04", "64.250")
+            # the thousands separator is not a decimal string, so the API refuses this reading
+            evaluate_day(api_client, unique_site.mpan, "2027-01-05", "1,064.250")
+        assert refused_reading.value.status_code == HTTPStatus.UNPROCESSABLE_ENTITY, f"Expected a 422, got {refused_reading.value}"
+        triggered_after_watch = evaluate_day(api_client, unique_site.mpan, "2027-01-06", "71.500")
+        alerted_days = [site_alert["day"] for site_alert in list_site_alerts(api_client, unique_site.mpan)]
+        assert (triggered_after_watch, alerted_days) == ([], ["2027-01-04"]), f"The cold snap rule on {unique_site.mpan} alerted on {alerted_days}"
