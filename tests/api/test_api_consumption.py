@@ -1,10 +1,16 @@
 import calendar
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 
-from helpers.api_test_helpers import get_consumption_summary, list_consumption_days, list_month_consumption_days, submit_daily_reads
+from helpers.api_test_helpers import (
+    compare_week_with_the_one_before,
+    get_consumption_summary,
+    list_consumption_days,
+    list_month_consumption_days,
+    submit_daily_reads,
+)
 from resources.dependencies.control_room_fake import ControlRoomClient
 from resources.utils.test_data_manager import SiteData
 
@@ -64,6 +70,48 @@ class TestApiConsumption:
         assert consumption_peak == expected_peak, (
             f"The November summary of {unique_site.mpan} named {consumption_summary['peak_day']} as its busiest day, not {expected_peak[0]}"
         )
+
+    def test_api_a_new_years_week_is_compared_with_the_same_weekdays_of_the_week_before(
+        self, api_client: ControlRoomClient, unique_site: SiteData
+    ) -> None:
+        shutdown_week = ("12.000", "11.500", "11.000", "9.250", "8.000", "7.500", "7.250")
+        working_week = ("40.000", "42.250", "41.000", "43.500", "39.750", "7.500", "6.000")
+        submit_daily_reads(api_client, unique_site.mpan, self._reads_from("2026-12-28", shutdown_week + working_week))
+        weekly_changes = compare_week_with_the_one_before(api_client, unique_site.mpan, "2027-01-04")
+        assert weekly_changes == {
+            "2027-01-04": Decimal("28.000"),
+            "2027-01-05": Decimal("30.750"),
+            "2027-01-06": Decimal("30.000"),
+            "2027-01-07": Decimal("34.250"),
+            "2027-01-08": Decimal("31.750"),
+            "2027-01-09": Decimal("0.000"),
+            "2027-01-10": Decimal("-1.250"),
+        }, f"The first working week of {unique_site.mpan} was not compared with the shutdown week day by day"
+
+    def test_api_a_week_after_one_with_a_missing_read_is_compared_on_the_days_both_weeks_have(
+        self, api_client: ControlRoomClient, unique_site: SiteData
+    ) -> None:
+        fortnight_kwh = self._reads_from(
+            "2026-11-09",
+            ("30.000", "36.000", "33.000", "35.500", "31.250", "9.000", "8.500", "32.500", "37.000", "34.000", "35.000", "33.000", "9.750", "8.000"),
+        )
+        missing_day = "2026-11-11"
+        del fortnight_kwh[missing_day]
+        submit_daily_reads(api_client, unique_site.mpan, fortnight_kwh)
+        weekly_changes = compare_week_with_the_one_before(api_client, unique_site.mpan, "2026-11-16")
+        assert weekly_changes == {
+            "2026-11-16": Decimal("2.500"),
+            "2026-11-17": Decimal("1.000"),
+            "2026-11-19": Decimal("-0.500"),
+            "2026-11-20": Decimal("1.750"),
+            "2026-11-21": Decimal("0.750"),
+            "2026-11-22": Decimal("-0.500"),
+        }, f"{unique_site.mpan} has no read for {missing_day}, so its week should be compared on the other six days only"
+
+    @staticmethod
+    def _reads_from(first_day: str, daily_kwh: tuple[str, ...]) -> dict[str, str]:
+        """One read a day from first_day on, in the order given."""
+        return {(date.fromisoformat(first_day) + timedelta(days=day_offset)).isoformat(): kwh for day_offset, kwh in enumerate(daily_kwh)}
 
     @classmethod
     def _working_week_and_weekend_reads(cls, consumption_month: str) -> dict[str, str]:

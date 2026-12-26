@@ -214,6 +214,18 @@ def list_month_consumption_days(api_client: ControlRoomClient, mpan_core: str, c
     return list_consumption_days(api_client, first_day.isoformat(), (last_day + timedelta(days=1)).isoformat(), mpan_core)
 
 
+def compare_week_with_the_one_before(api_client: ControlRoomClient, mpan_core: str, week_start: str) -> dict[str, Decimal]:
+    """How many kWh each day of a week is up (or down) on the same weekday a week earlier. Only days with a read in both weeks are compared."""
+    first_day = date.fromisoformat(week_start)
+    previous_week_start, week_end = first_day - timedelta(weeks=1), first_day + timedelta(weeks=1)
+    fortnight_days = list_consumption_days(api_client, previous_week_start.isoformat(), week_end.isoformat(), mpan_core)
+    logging.info(f"Comparing the week from {week_start} of {mpan_core} with the one before: {len(fortnight_days)} daily totals")
+    return {
+        consumption_day["day"]: Decimal(consumption_day["kwh"]) - Decimal(fortnight_days[day_index]["kwh"])
+        for day_index, consumption_day in enumerate(fortnight_days[7:])
+    }
+
+
 def get_consumption_summary(api_client: ControlRoomClient, mpan_core: str, consumption_month: str) -> dict[str, Any]:
     logging.info(f"Checking the consumption summary of {mpan_core} for {consumption_month}")
     summary_response = api_client.get_monthly_summary(mpan_core, consumption_month)

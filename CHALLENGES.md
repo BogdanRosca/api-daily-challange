@@ -2,6 +2,28 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 57. A quiet Wednesday that borrowed another day's kWh (consumption)
+
+`pytest -q` has one failing test: `test_api_a_week_after_one_with_a_missing_read_is_compared_on_the_days_both_weeks_have`. A site sends
+thirteen reads for a fortnight: the meter was silent on Wednesday 11 November. The new `compare_week_with_the_one_before` helper should
+compare the second week with the first on the six weekdays both have. It does return six days, and four are right. But Monday 16 November is
+gone, Tuesday is up 7.000 kWh where the test worked out 1.000, and Wednesday, which has nothing to be compared with, is down 2.000. The new
+test next to it, `test_api_a_new_years_week_is_compared_with_the_same_weekdays_of_the_week_before`, uses the same helper and passes, and so
+do the other consumption tests. Every read that was sent is stored, and the daily list is right. To make room for the new tests, Emley
+Weaving Shed (`1300555475139`) and Netherton Cooperage (`1300555486147`), now on QA, have joined the pool.
+This branch starts from `main`, without the challenges that are still open (32 to 56), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the fake's docstring (Consumption), the docstring of `compare_week_with_the_one_before` and the
+`Comparing the week from ...` log lines of both new tests (how many daily totals did each comparison start from?) before you change anything.
+Then put a breakpoint before the helper's `return` and write down, for each day it compares, which day it subtracts. Ask yourself: why are
+Thursday to Sunday right? And what would the helper return if the silent day were in the second week instead?
+Done when: the suite is green, `make check` is clean, the failing test still sends the same thirteen reads and expects the same six
+hand-worked changes, the helper keeps its signature and still sends one `GET /consumption` per comparison, every day is compared with the day
+exactly a week before it or not at all (in a scratch run, leave out a day of the first week, a day of the second, the same weekday in both,
+and the whole first week, which leaves nothing to compare), a read of `"0.000"` counts as a read in either week (a missing read is not zero
+kWh, and zero kWh is not a missing read), and you can say in one sentence why one silent Wednesday changed Monday, Tuesday and Wednesday but
+not the rest, and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
