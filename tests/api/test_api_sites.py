@@ -1,6 +1,14 @@
 import pytest
 
-from helpers.api_test_helpers import add_site_tag, create_area, get_site, list_site_areas, update_site
+from helpers.api_test_helpers import (
+    add_site_tag,
+    create_area,
+    get_site,
+    list_site_areas,
+    put_site_on_hold,
+    release_site_from_hold,
+    update_site,
+)
 from resources.dependencies.control_room_fake import ControlRoomClient
 from resources.enums.site_enums import SiteType
 from resources.factories.area import AreaFactory
@@ -49,3 +57,21 @@ class TestApiSites:
         update_site(api_client, get_site(api_client, unique_site.mpan), onboarding_changes)
         stored_tags = get_site(api_client, unique_site.mpan)["tags"]
         assert stored_tags == ["half-hourly", "qa-managed", site_tag], f"{unique_site.mpan} was onboarded as {site_tag} but carries {stored_tags}"
+
+    @pytest.mark.parametrize(
+        ("site_type", "site_name"),
+        [(SiteType.BUY, "Golcar Wool Mill"), (SiteType.SELL, "Skipsea Wind Farm")],
+        indirect=["site_type"],
+        ids=["BUY", "SELL"],
+    )
+    def test_api_a_site_tagged_while_on_hold_is_released_with_its_name_and_the_new_tag(
+        self, api_client: ControlRoomClient, unique_site: SiteData, site_name: str
+    ) -> None:
+        update_site(api_client, get_site(api_client, unique_site.mpan), {"name": site_name})
+        site_on_hold = put_site_on_hold(api_client, unique_site.mpan)
+        add_site_tag(api_client, site_on_hold, "meter-exchange")
+        release_site_from_hold(api_client, unique_site.mpan)
+        released_site = get_site(api_client, unique_site.mpan)
+        assert (released_site["name"], released_site["tags"]) == (site_name, ["meter-exchange"]), (
+            f"{unique_site.mpan} went on hold as {site_name} and came back as {released_site['name']}, tagged {released_site['tags']}"
+        )

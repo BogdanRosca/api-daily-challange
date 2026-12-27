@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from tenacity import Retrying, retry, retry_if_exception, retry_if_exception_type, stop_after_delay, wait_exponential, wait_fixed
 
+from resources.constants.site_labels import ON_HOLD_LABEL
 from resources.constants.timeouts import (
     BILL_MONTH_BACKOFF,
     BILL_MONTH_TIMEOUT,
@@ -401,6 +402,21 @@ def update_site(api_client: ControlRoomClient, site: dict[str, Any], site_change
         f"Expected {HTTPStatus.OK}, got {update_site_response.status_code} for {site['mpan_core']}"
     )
     return {**site, **site_changes, "version": update_site_response.data["version"]}
+
+
+def put_site_on_hold(api_client: ControlRoomClient, mpan_core: str) -> dict[str, Any]:
+    """Labels a site's name, so everyone who looks it up sees it is on hold. release_site_from_hold takes the label off again."""
+    site = get_site(api_client, mpan_core)
+    logging.info(f"Putting {mpan_core} ({site['name']}) on hold")
+    return update_site(api_client, site, {"name": f"{site['name']}{ON_HOLD_LABEL}"})
+
+
+def release_site_from_hold(api_client: ControlRoomClient, mpan_core: str) -> dict[str, Any]:
+    """Takes the on-hold label off the end of a site's name. Reads the site first: anything may have changed it while it was on hold."""
+    held_site = get_site(api_client, mpan_core)
+    released_name = held_site["name"].rstrip(ON_HOLD_LABEL)
+    logging.info(f"Releasing {mpan_core} from hold: {held_site['name']!r} becomes {released_name!r}")
+    return update_site(api_client, held_site, {"name": released_name})
 
 
 def deactivate_site(api_client: ControlRoomClient, mpan_core: str) -> dict[str, Any]:

@@ -2,6 +2,26 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 58. A wool mill that came back two letters short (sites)
+
+`pytest -q` has one failing test: `test_api_a_site_tagged_while_on_hold_is_released_with_its_name_and_the_new_tag[BUY]`. A site is put on
+hold with the new `put_site_on_hold` helper, which adds ` (on hold)` to its name, is tagged while it waits, and is released with the new
+`release_site_from_hold`. The tag is kept, but Golcar Wool Mill comes back as `Golcar Wool Mi`. The `[SELL]` case puts Skipsea Wind Farm
+through the same steps and passes, and so do the other site tests. Every PATCH answers 200, and the registry stores exactly the names it is
+sent. To make room for the new test, Honley Dyehouse (BUY, `1300555497155`) and Barmston Solar Farm (SELL, `1900987655927`), now on QA, have
+joined the pool.
+This branch starts from `main`, without the challenges that are still open (32 to 57), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the fake's docstring (Sites), the docstring of `release_site_from_hold` and the
+`Releasing ... from hold` log lines of both cases before you change anything. Then try the line that works out the released name on its own in
+a Python shell, with a few site names of your choice. Ask yourself: which characters did the mill lose, and why did it stop at the `i`? And
+why did the wind farm lose nothing but the label?
+Done when: the suite is green, `make check` is clean, the failing test still holds, tags and releases the same two sites and expects the same
+names, a released site gets back exactly the name it was held under (in a scratch run, try `Leeds Town Hall`, `Unit 4 (old)`, `old hold`, and
+`Shed 2 (on hold) Annexe`, which has the label in the middle of its own name), releasing a site that isn't on hold leaves its name as it was,
+the label is still written down in one place only, the release still reads the site first and sends that version, and you can say in one
+sentence why the mill lost two letters and the wind farm none, and where the bug lives (test, helper, constant or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
