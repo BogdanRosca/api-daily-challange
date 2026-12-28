@@ -170,6 +170,22 @@ def submit_meter_reading(api_client: ControlRoomClient, meter_id: str, read_at: 
     return submit_reading_response.data
 
 
+def submit_round_sheet(api_client: ControlRoomClient, mpan_core: str, read_at: str, round_sheet: str) -> None:
+    """Submits every reading on an engineer's round sheet (serial_number,register_kwh) to the site's meter with that serial number."""
+    meter_ids = {site_meter["serial_number"]: site_meter["id"] for site_meter in list_site_meters(api_client, mpan_core)}
+    for round_line in round_sheet.splitlines()[1:]:
+        serial_number, register_kwh = round_line.split(",")
+        submit_meter_reading(api_client, meter_ids[serial_number], read_at, register_kwh)
+
+
+def list_serials_missed_on_round(api_client: ControlRoomClient, mpan_core: str, round_sheet: str) -> list[str]:
+    """The serial numbers of the site's meters that are not on the round sheet, in registration order: the ones to go back for."""
+    site_serials = [site_meter["serial_number"] for site_meter in list_site_meters(api_client, mpan_core)]
+    missed_serials = [serial_number for serial_number in site_serials if serial_number not in round_sheet]
+    logging.info(f"The round read {len(round_sheet.splitlines()) - 1} of the {len(site_serials)} meters at {mpan_core} and missed {missed_serials}")
+    return missed_serials
+
+
 def list_meter_readings(api_client: ControlRoomClient, meter_id: str) -> list[dict[str, Any]]:
     """Every reading of a meter, oldest first."""
     logging.info(f"Checking the readings of {meter_id}")

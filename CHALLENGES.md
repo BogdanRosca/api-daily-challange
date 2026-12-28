@@ -2,6 +2,26 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 59. A riser that nobody went back for (meters)
+
+`pytest -q` has one failing test: `test_api_a_meter_missed_on_a_round_is_read_on_the_follow_up_visit[riser_1]`. A building has a meter on
+each of four risers: 1, 2, 11 and 12. An engineer reads three of them and sends in a round sheet, the new `list_serials_missed_on_round`
+helper says which meter to go back for, and a follow-up visit reads it the next day. When riser 1 is missed, nobody goes back and its meter
+ends the test without a reading. The `[riser_12]` case runs the same steps on the same four risers and passes, and so do the other meter
+tests. Every reading that was sent is stored on the right meter. To make room for the new test, Meltham Silk Mill (`1300555508163`) and
+Slaithwaite Bobbin Works (`1300555519171`), both BUY and now on QA, have joined the pool.
+This branch starts from `main`, without the challenges that are still open (32 to 58), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the docstrings of `submit_round_sheet` and `list_serials_missed_on_round`, `MeterRoundFactory`
+(`resources/factories/meter_round.py`) and the `The round read ... and missed ...` log lines of both cases (do the two counts and the list
+agree?) before you change anything. Then print the round sheet of the failing case and look for riser 1 in it yourself. Ask yourself: what
+kind of value is `round_sheet`, and what does `in` mean for it? And why is riser 12 found missing when riser 1 is not?
+Done when: the suite is green, `make check` is clean, the failing test still reads the same four risers and expects the same dates, a meter
+counts as read only when its whole serial number has a line of its own on the sheet (in a scratch run, try a missed serial that begins
+another one, a missed serial that ends another one, and a missed serial `118` next to a line that reads `205,1183.000`), a sheet with only its
+header misses every meter, the missed serials still come back in registration order, the sheet's columns are taken apart in one place only,
+and you can say in one sentence why riser 1 was forgotten and riser 12 was not, and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
