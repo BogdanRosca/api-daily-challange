@@ -255,6 +255,23 @@ def list_site_invoices(api_client: ControlRoomClient, mpan_core: str) -> list[di
     return list_invoices_response.data["items"]
 
 
+def list_unbilled_months(api_client: ControlRoomClient, mpan_core: str, billing_months: list[str]) -> list[str]:
+    """The months, out of the ones asked about, that the site has no invoice for yet, in the order they were given."""
+    billed_pence = {site_invoice["billing_month"]: site_invoice["amount_pence"] for site_invoice in list_site_invoices(api_client, mpan_core)}
+    unbilled_months = [billing_month for billing_month in billing_months if not billed_pence.get(billing_month)]
+    logging.info(f"{mpan_core} has invoices for {sorted(billed_pence)}; still to bill: {unbilled_months}")
+    return unbilled_months
+
+
+def catch_up_billing(api_client: ControlRoomClient, mpan_core: str, billing_months: list[str], unit_rate: str) -> list[dict[str, Any]]:
+    """Bills the months that have no invoice yet, each at the kWh the site read in it. A billed month is left alone, so it is safe to run again."""
+    catch_up_invoices: list[dict[str, Any]] = []
+    for unbilled_month in list_unbilled_months(api_client, mpan_core, billing_months):
+        month_summary = get_consumption_summary(api_client, mpan_core, unbilled_month)
+        catch_up_invoices.append(bill_month(api_client, mpan_core, unbilled_month, month_summary["total_kwh"], unit_rate))
+    return catch_up_invoices
+
+
 class _UploadNotFinished(Exception):
     """The upload is still QUEUED or PROCESSING, so the wait goes on."""
 

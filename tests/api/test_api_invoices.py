@@ -3,7 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
 
-from helpers.api_test_helpers import bill_month, get_consumption_summary, list_site_invoices, submit_daily_reads
+from helpers.api_test_helpers import bill_month, catch_up_billing, get_consumption_summary, list_site_invoices, submit_daily_reads
 from resources.dependencies.control_room_fake import ControlRoomClient
 from resources.enums.site_enums import SiteType
 from resources.factories.daily_read import DailyReadFactory
@@ -46,6 +46,21 @@ class TestApiInvoices:
         expected_pence = self._billed_pence(f"{read_kwh}", self._unit_rate_pence_per_kwh, unique_site.site_type)
         assert month_invoice["amount_pence"] == expected_pence, (
             f"{unique_site.mpan} was billed {month_invoice['amount_pence']}p for {billing_month}, not {expected_pence}p for its {read_kwh} kWh"
+        )
+
+    @pytest.mark.parametrize(("august_kwh", "august_pence"), [("41.500", 1021), ("0.000", 0)], ids=["august_at_work", "august_shutdown"])
+    def test_api_a_catch_up_run_bills_only_the_month_that_was_never_billed(
+        self, api_client: ControlRoomClient, unique_site: SiteData, august_kwh: str, august_pence: int
+    ) -> None:
+        summer_kwh = {"2026-07-15": "120.500", "2026-08-15": august_kwh, "2026-09-15": "98.250"}
+        submit_daily_reads(api_client, unique_site.mpan, summer_kwh)
+        bill_month(api_client, unique_site.mpan, "2026-07", summer_kwh["2026-07-15"], self._unit_rate_pence_per_kwh)
+        bill_month(api_client, unique_site.mpan, "2026-08", summer_kwh["2026-08-15"], self._unit_rate_pence_per_kwh)
+        catch_up_billing(api_client, unique_site.mpan, ["2026-07", "2026-08", "2026-09"], self._unit_rate_pence_per_kwh)
+        site_invoices = list_site_invoices(api_client, unique_site.mpan)
+        billed_amounts = [(site_invoice["billing_month"], site_invoice["amount_pence"]) for site_invoice in site_invoices]
+        assert billed_amounts == [("2026-07", 2964), ("2026-08", august_pence), ("2026-09", 2417)], (
+            f"{unique_site.mpan} should have one invoice for each summer month after the catch-up run"
         )
 
     @staticmethod

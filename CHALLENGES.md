@@ -2,6 +2,27 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 60. A shutdown that was billed twice (invoices)
+
+`pytest -q` has one failing test: `test_api_a_catch_up_run_bills_only_the_month_that_was_never_billed[august_shutdown]`. A site's July and
+August are billed, September is forgotten, and the new `catch_up_billing` helper is asked to bill whatever is missing from the three months.
+It bills September, and August a second time. The `[august_at_work]` case runs the same steps and passes, and so do the other invoice tests.
+The only difference is that in the failing case the site was shut in August and used no power. Nothing in billing or the summaries is wrong.
+To make room for the new test, Golcar Weaving Shed (`1300555530179`) and Linthwaite Dyeworks (`1300555541187`), both BUY and now on QA, have
+joined the pool.
+This branch starts from `main`, without the challenges that are still open (32 to 59), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the fake's docstring (Invoices), the docstrings of `list_unbilled_months` and `catch_up_billing`,
+and the `has invoices for ...; still to bill: ...` log line of both cases (can a month be in both lists?) before you change anything. One
+POST in the log answers 503: work out whether it has anything to do with the second August. Then put a breakpoint in `list_unbilled_months`
+and look at what it knows about August in each case. Ask yourself: which question does the helper mean to ask about a month, and which one
+does it ask?
+Done when: the suite is green, `make check` is clean, the failing test still bills the same months from the same reads and expects the same
+three invoices, a month counts as billed when the site has an invoice for it, whatever its amount (in a scratch run, try `0.000` kWh, `0.010`
+kWh, which rounds to 0p, and a SELL site's credit), a second catch-up run straight after the first sends no `POST .../invoices` at all, a
+site with no invoices yet still gets every month billed, in the order asked for, and you can say in one sentence why only the shutdown was
+billed twice and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
