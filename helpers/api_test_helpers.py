@@ -5,6 +5,7 @@ from __future__ import annotations
 import calendar
 import logging
 import uuid
+from collections.abc import Collection
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from http import HTTPStatus
@@ -85,6 +86,20 @@ def hand_over_primary_contact(api_client: ControlRoomClient, mpan_core: str, new
     logging.info(f"Handing {mpan_core} over from {outgoing_primary['id']} to {new_primary['id']}")
     delete_contact(api_client, outgoing_primary["id"])
     return new_primary
+
+
+def remove_leavers(api_client: ControlRoomClient, mpan_core: str, leaver_emails: Collection[str]) -> None:
+    """Deletes the site's contacts whose email address is one of the leavers', and nobody else."""
+    leaving_contacts = [site_contact for site_contact in list_site_contacts(api_client, mpan_core) if site_contact["email"] in leaver_emails]
+    logging.info(f"Removing {sorted(leaving_contact['email'] for leaving_contact in leaving_contacts)} from {mpan_core}")
+    for leaving_contact in leaving_contacts:
+        delete_contact(api_client, leaving_contact["id"])
+
+
+def remove_leaver(api_client: ControlRoomClient, mpan_core: str, leaver_email: str) -> None:
+    """Deletes the one contact of the site who has left, found by email address."""
+    logging.info(f"{leaver_email} has left {mpan_core}")
+    remove_leavers(api_client, mpan_core, leaver_email)
 
 
 def create_alert_rule(api_client: ControlRoomClient, mpan_core: str, alert_rule_payload: dict[str, Any]) -> dict[str, Any]:

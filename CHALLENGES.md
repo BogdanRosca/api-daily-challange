@@ -2,6 +2,27 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 61. A leaver who took a colleague along (contacts)
+
+`pytest -q` has one failing test: `test_api_removing_one_leaver_keeps_every_other_engineer`. A site has four engineers, Jordan Marsh leaves,
+and the new `remove_leaver` helper is asked to take `jordan.marsh@example.com` off the site. Jordan goes, and so does Dan Marsh. The new test
+next to it, `test_api_removing_two_leavers_keeps_every_other_engineer`, removes Jordan and Lewis Kay from the same four engineers with
+`remove_leavers`, keeps Dan, and passes. The other contact tests pass too, and nothing in the API is wrong: it deleted what it was asked to.
+To make room for the new tests, Marsden Fulling Mill (`1300555552195`) and Uppermill Weaving Shed (`1300555563203`), both BUY and now on QA,
+have joined the pool.
+This branch starts from `main`, without the challenges that are still open (32 to 60), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the docstrings and signatures of `remove_leaver` and `remove_leavers`, and the `has left ...` and
+`Removing ... from ...` log lines of both tests (who was asked to go, and who went?) before you change anything. Then put a breakpoint in
+`remove_leavers` and look at `leaver_emails` in each test. Ask yourself: what does `in` ask of it in each case? Why Dan, and not Priya or
+Lewis? Would Jordan have gone too if Dan had been the one leaving? And `make check` is clean on this branch: why didn't pyright object?
+Done when: the suite is green, `make check` is clean, both tests still start from the same four engineers and expect the same ones to stay,
+only a contact whose whole address matches a leaver's is ever deleted (in a scratch run, remove Dan and keep Jordan, then remove an address
+nobody on the site has and see that no `DELETE` goes out), the matching still lives in one place and not in a copy for the single leaver,
+the same mistake can't come back unnoticed (a bare address passed to `remove_leavers` is reported by pyright, so `make check` fails: write
+that call in a scratch file under `tests/`, see it reported, then delete the file), and you can say in one sentence why Jordan's leaving took
+Dan along and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
