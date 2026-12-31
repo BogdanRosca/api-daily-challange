@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import itertools
 import logging
 import uuid
 from datetime import date, datetime, timedelta
@@ -343,6 +344,18 @@ def list_site_contracts(api_client: ControlRoomClient, mpan_core: str, contract_
         if next_cursor is None:
             return site_contracts
         contracts_page_response = api_client.list_contracts(mpan_core, contract_type=contract_type, cursor=next_cursor)
+
+
+def list_supply_gaps(api_client: ControlRoomClient, mpan_core: str) -> list[tuple[str, str]]:
+    """The first and last day of every stretch, between a site's first contract and its last, that no contract covers. Oldest first."""
+    supply_gaps: list[tuple[str, str]] = []
+    for earlier_contract, later_contract in itertools.pairwise(list_site_contracts(api_client, mpan_core)):
+        first_day_without = date.fromisoformat(earlier_contract["end_date"]) + timedelta(days=1)
+        next_covered_day = date.fromisoformat(later_contract["start_date"])
+        if first_day_without < next_covered_day:
+            logging.info(f"{mpan_core} has no contract from {first_day_without} until {later_contract['id']} starts on {next_covered_day}")
+            supply_gaps.append((first_day_without.isoformat(), (next_covered_day - timedelta(days=1)).isoformat()))
+    return supply_gaps
 
 
 def _same_day_months_later(start_day: date, months: int) -> date:

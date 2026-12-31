@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from helpers.api_test_helpers import create_contract, list_site_contracts, renew_contract
+from helpers.api_test_helpers import create_contract, list_site_contracts, list_supply_gaps, renew_contract
 from resources.dependencies.control_room_fake import ApiError, ControlRoomClient
 from resources.enums.contract_enums import ContractType
 from resources.enums.site_enums import SiteType
@@ -65,3 +65,18 @@ class TestApiContracts:
         stored_dates = [(site_contract["start_date"], site_contract["end_date"]) for site_contract in site_contracts]
         expected_dates = [("2026-06-01", "2026-11-30"), ("2026-12-01", "2027-05-31"), ("2027-06-01", "2027-11-30")]
         assert stored_dates == expected_dates, f"{unique_site.mpan} did not keep its contract and both renewals back to back"
+
+    def test_api_a_site_between_two_contracts_has_one_gap_in_its_supply(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        for first_day, last_day in [("2027-01-01", "2027-03-31"), ("2027-05-01", "2027-06-30"), ("2027-07-01", "2027-12-31")]:
+            create_contract(api_client, unique_site.mpan, ContractFactory.build(first_day, last_day))
+        supply_gaps = list_supply_gaps(api_client, unique_site.mpan)
+        assert supply_gaps == [("2027-04-01", "2027-04-30")], f"{unique_site.mpan} is without a contract in April 2027 and at no other time"
+
+    @pytest.mark.usefixtures("overlaps_allowed")
+    def test_api_a_fixed_year_with_flex_top_ups_has_no_gap_until_it_ends(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        create_contract(api_client, unique_site.mpan, ContractFactory.build("2027-01-01", "2027-12-31"))
+        for first_day, last_day in [("2027-02-01", "2027-02-28"), ("2027-11-01", "2027-11-30")]:
+            create_contract(api_client, unique_site.mpan, ContractFactory.build(first_day, last_day, ContractType.FLEX))
+        create_contract(api_client, unique_site.mpan, ContractFactory.build("2028-02-01", "2028-12-31"))
+        supply_gaps = list_supply_gaps(api_client, unique_site.mpan)
+        assert supply_gaps == [("2028-01-01", "2028-01-31")], f"{unique_site.mpan} is without a contract in January 2028 and at no other time"

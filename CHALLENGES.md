@@ -2,6 +2,28 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 62. A year of supply with holes in it (contracts)
+
+`pytest -q` has one failing test: `test_api_a_fixed_year_with_flex_top_ups_has_no_gap_until_it_ends[SELL]`. A site has a FIXED contract for
+the whole of 2027, FLEX top-ups for February and November inside it, and its next FIXED contract from 1 February 2028. It is without a contract
+in January 2028 only. The new `list_supply_gaps` helper finds two gaps instead: 1 March to 31 October 2027, and 1 December 2027 to 31 January
+2028. The new test next to it, `test_api_a_site_between_two_contracts_has_one_gap_in_its_supply`, uses the same helper and passes. All the
+contracts are stored with the right dates, and nothing in the API is wrong. Each new test has a site of its own: Withernwick Wind Farm
+(`1900987656034`) and Roos Solar Farm (`1900987656141`), both SELL and now on QA, have joined the pool.
+This branch starts from `main`, without the challenges that are still open (32 to 61), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the fake's docstring (Supply contracts), the docstring of `list_supply_gaps`, and the
+`... has no contract from ... until ...` and `POST .../contracts` log lines of the failing test before you change anything. Draw the four
+contracts as bars on a timeline, then put a breakpoint in the loop: which two contracts is it comparing each time, and which contract
+covers 1 March 2027? Ask yourself: what does the order of the list promise about start dates, and what does it promise about end dates? Why
+can't the other test show this? And would sorting the contracts by `end_date` fix it, or only move the problem?
+Done when: the suite is green, `make check` is clean, both tests still create the same contracts and expect the same gaps, `list_supply_gaps`
+reports every day no contract covers between the site's first contract and its last, and no other day (in a scratch run, with overlaps allowed,
+try a short contract inside a long one that starts the same day, two that partly overlap, two that share exactly one day, two back to back,
+a gap of a single day, and a contract inside one that is itself inside another; work each answer out by hand first), the helper doesn't
+treat FIXED and FLEX differently (either type can be the long one) and doesn't walk the calendar a day at a time, and you can say in one
+sentence why a covered year came back with holes in it and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
