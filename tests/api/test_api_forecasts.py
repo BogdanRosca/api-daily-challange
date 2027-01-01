@@ -38,3 +38,24 @@ class TestApiForecasts:
         assert (processed_upload["row_count"], stored_days) == (96, [("2026-11-24", 48, "52.920"), ("2026-11-25", 48, "52.920")]), (
             f"{unique_site.mpan} did not store every watt-hour of its forecast"
         )
+
+    def test_api_a_forecast_moved_on_a_week_is_stored_for_the_week_after(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        planned_forecast = ForecastFactory.build(["2027-01-25", "2027-01-26"])
+        moved_forecast = ForecastFactory.build_moved(planned_forecast, days_later=7)
+        processed_upload = wait_for_forecast_upload(api_client, upload_forecast(api_client, unique_site.mpan, moved_forecast))
+        forecast_days = list_forecast_days(api_client, unique_site.mpan)
+        stored_days = [(forecast_day["day"], forecast_day["period_count"], forecast_day["total_kwh"]) for forecast_day in forecast_days]
+        assert (processed_upload["row_count"], stored_days) == (96, [("2027-02-01", 48, "117.600"), ("2027-02-02", 48, "117.600")]), (
+            f"{unique_site.mpan} is not forecast for 1 and 2 February, a week after the days first planned"
+        )
+
+    def test_api_a_forecast_moved_on_a_day_keeps_all_of_its_days(self, api_client: ControlRoomClient, unique_site: SiteData) -> None:
+        planned_forecast = ForecastFactory.build(["2027-01-18", "2027-01-19", "2027-01-20"])
+        moved_forecast = ForecastFactory.build_moved(planned_forecast, days_later=1)
+        processed_upload = wait_for_forecast_upload(api_client, upload_forecast(api_client, unique_site.mpan, moved_forecast))
+        forecast_days = list_forecast_days(api_client, unique_site.mpan)
+        stored_days = [(forecast_day["day"], forecast_day["period_count"], forecast_day["total_kwh"]) for forecast_day in forecast_days]
+        expected_days = [("2027-01-19", 48, "117.600"), ("2027-01-20", 48, "117.600"), ("2027-01-21", 48, "117.600")]
+        assert (processed_upload["row_count"], stored_days) == (144, expected_days), (
+            f"{unique_site.mpan} is not forecast for 19, 20 and 21 January, a day after the days first planned"
+        )

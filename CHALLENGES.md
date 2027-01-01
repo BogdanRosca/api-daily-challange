@@ -2,6 +2,27 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 63. Three days of forecast that became one (forecasts)
+
+`pytest -q` has one failing test: `test_api_a_forecast_moved_on_a_day_keeps_all_of_its_days`. A site's forecast for 18, 19 and 20 January 2027
+is moved on a day with the new `ForecastFactory.build_moved`, and uploaded. The upload is PROCESSED without an error, but with 48 rows where the
+test sent 144, and the site has a forecast for 21 January only: the 19th and the 20th are missing. The new test next to it,
+`test_api_a_forecast_moved_on_a_week_is_stored_for_the_week_after`, moves a two-day forecast with the same method and passes. Nothing in the
+upload, the processing or the stored totals is wrong. Each new test has a site of its own: Delph Bleachworks (`1300555574211`) and Dobcross
+Loom Works (`1300555585219`), both BUY and now on QA, have joined the pool.
+This branch starts from `main`, without the challenges that are still open (32 to 62), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the fake's docstring (Forecast uploads) and `ForecastFactory` (`resources/factories/forecast.py`),
+then put a breakpoint in the loop of `build_moved` and look at the content after each pass (how many different days are left in the file, and
+how many lines?) before you change anything. Then ask yourself: why does a move of a week work? Would a three-day forecast moved on two days
+fail too, and how many days would it keep? And if you only changed the order the days are moved in, which move would break instead?
+Done when: the suite is green, `make check` is clean, both new tests still move the same forecasts by the same number of days and expect the
+same days and totals, every line of a moved file is the line of the original with only its day changed, in the same order (in a scratch run,
+give each day its own kWh by joining the lines of several `build` calls, so a mix-up between days shows, and try moves of 1, 2, 7, 0, -1 and -2
+days, a file whose days are newest first, a file with a day missing in the middle, and a move over 28 February and over 31 December), the
+payload passed in is unchanged and the moved one has a file name of its own, the other three forecast tests still expect the totals they do
+today, and you can say in one sentence why three days became one and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
