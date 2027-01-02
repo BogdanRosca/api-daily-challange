@@ -33,6 +33,7 @@ from resources.enums.contract_enums import ContractType, OverlapPolicy
 from resources.enums.forecast_enums import UploadStatus
 from resources.enums.tender_enums import TenderStatus
 from resources.factories.contract import ContractFactory
+from resources.factories.hedge import HedgeFactory
 
 
 def create_contact(api_client: ControlRoomClient, mpan_core: str, contact_payload: dict[str, Any]) -> dict[str, Any]:
@@ -451,6 +452,14 @@ def upload_hedge(api_client: ControlRoomClient, hedge_csv: str) -> dict[str, Any
         f"Expected {HTTPStatus.CREATED}, got {upload_hedge_response.status_code} for {delivery_date}"
     )
     return upload_hedge_response.data
+
+
+def hedge_traded_day(api_client: ControlRoomClient, delivery_date: str, desk_export: list[dict[str, str]]) -> dict[str, Any]:
+    """Hedges one delivery day for the MWh the desk traded for it. The export can send a trade again, unchanged: it still counts once."""
+    traded_volumes = {desk_trade["volume_mwh"] for desk_trade in desk_export if desk_trade["delivery_date"] == delivery_date}
+    day_volume_mwh = sum(map(Decimal, traded_volumes), Decimal(0))
+    logging.info(f"Hedging {day_volume_mwh} MWh from {len(traded_volumes)} trades for {delivery_date}")
+    return upload_hedge(api_client, HedgeFactory.build_for_day_volume(delivery_date, f"{day_volume_mwh:.3f}"))
 
 
 class _TenderNotPriced(Exception):

@@ -2,6 +2,26 @@
 
 Newest first. Each one starts from the commit before it; fix it, commit, then ask for the next.
 
+## 64. Three and a half megawatt-hours that were never hedged (hedges)
+
+`pytest -q` has one failing test: `test_api_every_trade_the_desk_struck_for_a_day_is_hedged`. The trading desk's export has three trades for
+21 January 2027, one of them sent twice, and the new `hedge_traded_day` helper hedges the day for what was traded. The upload answers 201 with
+all 48 periods, but for `8.750` MWh where the test worked out `12.250`. The new test next to it,
+`test_api_a_trade_the_desk_sends_twice_is_hedged_once`, also has three trades and one sent twice, uses the same helper and passes, and so do the
+older hedge tests. Nothing in the upload or the stored total is wrong. Hedges don't need a site, so the pool hasn't changed.
+This branch starts from `main`, without the challenges that are still open (32 to 63), so today there is only one failing test.
+
+Find out why and fix it at the root. Read the docstring of `hedge_traded_day`, then the `Hedging ... MWh from ... trades` log lines of both new
+tests (how many trades does the helper say it hedged, and how many does the export have for that day?) before you change anything. Then ask
+yourself: what is different about the trades in the two exports? What makes two rows of an export the same trade? And what would the other test
+say if you simply added up every row?
+Done when: the suite is green, `make check` is clean, both new tests still send the same exports and expect the same hand-worked totals, a trade
+counts once however often and wherever in the export it is sent again (in a scratch run try it straight after the first, last, three times, and
+sent again as `"5.25"` instead of `"5.250"`), trades that share a volume all count (two, then three of them), the order of the rows changes
+nothing, another day's trades are never hedged, a trade sent again with a different volume fails before anything is uploaded and names the trade
+(the helper can't know which one is right), the number of trades in the log line is the number that was hedged, and you can say in one sentence
+why 3.500 MWh went missing and where the bug lives (test, helper, fixture or factory).
+
 ## 31. Seventy watt-hours a day that nobody forecast (forecasts)
 
 `pytest -q` has one failing test: `test_api_a_forecast_in_watt_hour_steps_stores_every_watt_hour`. A two-day forecast that grows by
